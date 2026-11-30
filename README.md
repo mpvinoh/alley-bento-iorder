@@ -1,5 +1,8 @@
 # 日和木盒便當｜iOrder 巷弄便當線上訂餐與 LINE 官方帳號快取系統
 
+- 📱 **顧客線上點餐網址**：https://mpvinoh.github.io/alley-bento-iorder/
+- 📟 **店家接單後台網址**：https://mpvinoh.github.io/alley-bento-iorder/kitchen.html
+
 專為**巷弄內便當店**打造的輕量、好找餐、免下載線上預訂系統，採用業界轉換率最高的**「公開搜尋網頁 ＋ LINE 官方帳號（LIFF 選單與推播通知）」雙入口共用架構**，並內建 **LINE Pay Online API v3** 線上收款與**店面／傳單專屬 QR Code 立牌產生器**。
 
 ## 核心功能亮點
