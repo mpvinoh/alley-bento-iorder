@@ -213,12 +213,12 @@
 
     if (returnedOrderId && paidFlag === '1') {
       localStorage.setItem(STORAGE_KEYS.activeOrder, returnedOrderId);
-      window.history.replaceState({}, '', '/');
+      window.history.replaceState({}, '', window.location.pathname);
       await fetchActiveOrder(returnedOrderId);
       state.activeView = 'tracking';
       showToast('✅ LINE Pay 付款完成！廚房已開始準備餐點');
     } else if (linepayFlag === 'cancel') {
-      window.history.replaceState({}, '', '/');
+      window.history.replaceState({}, '', window.location.pathname);
       showToast('已取消 LINE Pay 付款，您可重新選擇結帳方式');
     } else {
       const savedOrderId = localStorage.getItem(STORAGE_KEYS.activeOrder);
@@ -1057,7 +1057,7 @@
       <div class="info-card">
         <h3 style="font-size:1.02rem;font-weight:700;">📍 巷口怎麼走進來？</h3>
         <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">認明復興南路轉角 7-ELEVEN 旁巷子轉入，右手邊暖光木盒店面即達</p>
-        <img src="/images/alley_guide.jpg" alt="巷口轉角指引實景照" class="alley-photo" />
+        <img src="./images/alley_guide.jpg" alt="巷口轉角指引實景照" class="alley-photo" />
       </div>
 
       <!-- Side Dish Wish Micro-Survey -->

@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>日和木盒便當｜巷弄現做木片便當・線上預訂免排隊</title>
   <meta name="description" content="藏身復興南路巷弄 30 公尺的現做溫潤木片便當。手機免下載秒點餐、支援 LINE Pay 線上付款免排隊快取、熟客買 10 送 1 免費換排骨便當。" />
-  <link rel="manifest" href="/manifest.json" />
+  <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#C2491D" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="日和便當" />
-  <link rel="stylesheet" href="/index.css" />
+  <link rel="stylesheet" href="./index.css" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -105,7 +105,7 @@
     <!-- Quiet Footer with Store KDS Link -->
     <footer class="site-footer">
       <span>日和木盒便當 · 復興南路二段巷內 30m（7-ELEVEN 旁轉入）</span>
-      <a id="link-kitchen-kds" href="/kitchen.html">📟 店家接單後台</a>
+      <a id="link-kitchen-kds" href="./kitchen.html">📟 店家接單後台</a>
     </footer>
   </main>
 
@@ -140,7 +140,7 @@
         </div>
         <button id="btn-close-alley" class="btn-close-circle" type="button">✕</button>
       </div>
-      <img src="/images/alley_guide.jpg" alt="巷口 7-ELEVEN 旁木質招牌便當店實景" class="alley-photo" />
+      <img src="./images/alley_guide.jpg" alt="巷口 7-ELEVEN 旁木質招牌便當店實景" class="alley-photo" />
       <div style="display:grid;grid-template-columns:1fr;gap:10px;font-size:0.88rem;color:var(--text-main);">
         <div style="padding:12px 14px;border-radius:var(--radius-md);background:var(--bg-subtle);">
           <strong>1. 認明巷口超商</strong>：復興南路二段看到轉角 <strong>7-ELEVEN</strong> 旁巷子轉入。
@@ -160,6 +160,7 @@
     <div id="loyalty-panel" class="sheet-panel"></div>
   </div>
 
-  <script src="/app.js"></script>
+  <script src="./api-fallback.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>
