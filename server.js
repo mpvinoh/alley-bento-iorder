@@ -52,10 +52,6 @@ function isLinePushConfigured() {
   return Boolean(lineOaRuntime.channelAccessToken);
 }
 
-/**
- * Official LINE Pay Online API v3 HMAC-SHA256 Signature
- * Signature = Base64(HMAC-SHA256(ChannelSecret, ChannelSecret + URI + RequestBody + Nonce))
- */
 function signLinePayV3(uri, bodyStr, nonce, channelSecret) {
   const message = channelSecret + uri + bodyStr + nonce;
   return crypto.createHmac('sha256', channelSecret).update(message).digest('base64');
@@ -80,12 +76,8 @@ async function callLinePayApi(uri, payloadObj) {
   return response.json();
 }
 
-/**
- * Official LINE Messaging API Push Notification (sent when order status -> 'ready')
- */
 async function sendLineMessagingPush(order, cust) {
   if (!cust || !cust.lineBound) return { sent: false, mode: 'unbound' };
-
   const itemsText = order.items.map(i => `${i.name} x${i.qty}`).join('、');
 
   if (isLinePushConfigured() && cust.lineUserId && !String(cust.lineUserId).startsWith('SIM-')) {
@@ -131,9 +123,7 @@ async function sendLineMessagingPush(order, cust) {
         body: JSON.stringify(flexPayload)
       });
 
-      if (resp.ok) {
-        return { sent: true, mode: 'official_line_api' };
-      }
+      if (resp.ok) return { sent: true, mode: 'official_line_api' };
     } catch (err) {
       console.error('LINE Push error:', err);
     }
@@ -142,9 +132,40 @@ async function sendLineMessagingPush(order, cust) {
   return { sent: true, mode: 'simulated_line_push' };
 }
 
-// ==================== PERSISTENT STORE DATABASE ====================
+async function sendLineCareCouponPush(cust) {
+  if (!cust || !cust.lineBound) return { sent: false };
+  if (isLinePushConfigured() && cust.lineUserId && !String(cust.lineUserId).startsWith('SIM-')) {
+    try {
+      await fetch('https://api.line.me/v2/bot/message/push', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${lineOaRuntime.channelAccessToken}`
+        },
+        body: JSON.stringify({
+          to: cust.lineUserId,
+          messages: [
+            {
+              type: 'text',
+              text: `🍱 ${cust.name}您好！好一陣子沒見到您了，本週透過 LINE 預訂您最愛的便當，免費招待「香Q滷蛋」乙顆喔！`
+            }
+          ]
+        })
+      });
+      return { sent: true, mode: 'official_line_api' };
+    } catch (_) {}
+  }
+  return { sent: true, mode: 'simulated_line_push' };
+}
+
+// ==================== INITIAL SEED DATABASE ====================
+function daysAgoIso(days) {
+  return new Date(Date.now() - days * 86400000).toISOString();
+}
+
 function createInitialDb() {
   return {
+    schemaVersion: 3,
     storeId: 'hiyori-alley-01',
     store: {
       name: '日和木盒便當',
@@ -164,7 +185,7 @@ function createInitialDb() {
         popular: true,
         badge: '人氣 No.1',
         soldOut: false,
-        image: '/images/chicken_leg.jpg',
+        image: './images/chicken_leg.jpg',
         desc: '現炸薄脆金黃外皮鎖住鮮嫩肉汁，附椒鹽與每日四樣現炒時蔬'
       },
       {
@@ -175,7 +196,7 @@ function createInitialDb() {
         popular: true,
         badge: '集滿10點免費換',
         soldOut: false,
-        image: '/images/pork_chop.jpg',
+        image: './images/pork_chop.jpg',
         desc: '厚切帶骨里肌先炸後滷、蔥花提香，鹹甜入味的鎮店經典'
       },
       {
@@ -186,7 +207,7 @@ function createInitialDb() {
         popular: true,
         badge: '人氣推薦',
         soldOut: false,
-        image: '/images/pork_belly.jpg',
+        image: './images/pork_belly.jpg',
         desc: '慢火細燉琥珀色三層五花肉配入味筍絲，入口即化不膩口'
       },
       {
@@ -197,7 +218,7 @@ function createInitialDb() {
         popular: false,
         badge: '清爽少油',
         soldOut: false,
-        image: '/images/grilled_mackerel.jpg',
+        image: './images/grilled_mackerel.jpg',
         desc: '慢火乾煎逼出魚皮迷人香氣，附新鮮黃檸檬角清爽解膩'
       },
       {
@@ -208,7 +229,7 @@ function createInitialDb() {
         popular: false,
         badge: '高蛋白輕食',
         soldOut: false,
-        image: '/images/chicken_breast.jpg',
+        image: './images/chicken_breast.jpg',
         desc: '迷迭香低溫舒肥雞胸搭配烤紫薯與青花菜，低脂飽足首選'
       },
       {
@@ -219,7 +240,7 @@ function createInitialDb() {
         popular: false,
         badge: '百元超值',
         soldOut: false,
-        image: '/images/braised_thigh.jpg',
+        image: './images/braised_thigh.jpg',
         desc: '陳年老滷慢燒去骨嫩雞腿排撒白芝麻，附近學生與住家最愛'
       }
     ],
@@ -237,31 +258,203 @@ function createInitialDb() {
         points: 8,
         otpVerified: true,
         votedPoll: false,
-        lineBound: false,
-        lineUserId: '',
+        lineBound: true,
+        lineUserId: 'SIM-STU-CHEN',
+        preferences: { rice: '免費加飯', flavors: ['加辣菜脯'] },
         lastOrder: {
           menuId: 'crispy-chicken',
           name: '脆皮椒鹽大雞腿木盒',
           rice: '免費加飯',
           flavors: ['加辣菜脯'],
           addons: []
-        }
+        },
+        orderHistory: [
+          {
+            id: 'A14',
+            createdAt: daysAgoIso(1),
+            total: 275,
+            payLabel: 'LINE Pay 已付',
+            items: [
+              { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 145, rice: '免費加飯', flavors: ['加辣菜脯'], addons: ['香Q滷蛋'] },
+              { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] }
+            ]
+          },
+          {
+            id: 'A09',
+            createdAt: daysAgoIso(4),
+            total: 240,
+            payLabel: 'LINE Pay 已付',
+            items: [
+              { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
+              { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 110, rice: '免費加飯', flavors: [], addons: [] }
+            ]
+          },
+          {
+            id: 'A03',
+            createdAt: daysAgoIso(8),
+            total: 250,
+            payLabel: '到店已收款',
+            items: [
+              { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 150, rice: '免費加飯', flavors: ['加辣菜脯'], addons: ['古早味紅茶'] },
+              { menuId: 'braised-thigh', name: '醬燒去骨雞腿排木盒', qty: 1, unitPrice: 100, rice: '免費加飯', flavors: [], addons: [] }
+            ]
+          }
+        ]
       },
       '0933701520': {
         phone: '0933701520',
         name: '林小姐',
         points: 10,
         otpVerified: true,
-        votedPoll: false,
+        votedPoll: true,
         lineBound: true,
         lineUserId: 'SIM-VIP-LIN',
+        preferences: { rice: '飯少', flavors: ['不要滷汁'] },
         lastOrder: {
           menuId: 'grilled-mackerel',
           name: '挪威鹽烤鯖魚木盒',
           rice: '飯少',
           flavors: ['不要滷汁'],
           addons: []
-        }
+        },
+        orderHistory: [
+          {
+            id: 'A15',
+            createdAt: daysAgoIso(2),
+            total: 245,
+            payLabel: 'LINE Pay 已付',
+            items: [
+              { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 125, rice: '飯少', flavors: ['不要滷汁'], addons: [] },
+              { menuId: 'sousvide-chicken', name: '舒肥香草嫩雞胸木盒', qty: 1, unitPrice: 120, rice: '飯少', flavors: ['不要滷汁'], addons: [] }
+            ]
+          },
+          {
+            id: 'A10',
+            createdAt: daysAgoIso(5),
+            total: 275,
+            payLabel: 'LINE Pay 已付',
+            items: [
+              { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 150, rice: '飯少', flavors: ['不要滷汁'], addons: ['主廚例湯'] },
+              { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 125, rice: '飯少', flavors: ['不要滷汁'], addons: [] }
+            ]
+          },
+          {
+            id: 'A04',
+            createdAt: daysAgoIso(9),
+            total: 235,
+            payLabel: 'LINE Pay 已付',
+            items: [
+              { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 125, rice: '飯少', flavors: ['不要滷汁'], addons: [] },
+              { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: [], addons: [] }
+            ]
+          }
+        ]
+      },
+      '0955204688': {
+        phone: '0955204688',
+        name: '吳先生',
+        points: 6,
+        otpVerified: true,
+        votedPoll: false,
+        lineBound: true,
+        lineUserId: 'SIM-WORK-WU',
+        nudgedAt: null,
+        preferences: { rice: '正常飯量', flavors: ['加辣菜脯', '主菜分裝'] },
+        lastOrder: {
+          menuId: 'pork-chop',
+          name: '招牌黃金滷排骨木盒',
+          rice: '正常飯量',
+          flavors: ['加辣菜脯'],
+          addons: ['香Q滷蛋']
+        },
+        orderHistory: [
+          {
+            id: 'A02',
+            createdAt: daysAgoIso(18),
+            total: 250,
+            payLabel: 'LINE Pay 已付',
+            items: [
+              { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 2, unitPrice: 125, rice: '正常飯量', flavors: ['加辣菜脯'], addons: ['香Q滷蛋'] }
+            ]
+          },
+          {
+            id: 'A01',
+            createdAt: daysAgoIso(25),
+            total: 235,
+            payLabel: '到店已收款',
+            items: [
+              { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 120, rice: '正常飯量', flavors: ['主菜分裝'], addons: [] },
+              { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 1, unitPrice: 115, rice: '正常飯量', flavors: ['加辣菜脯'], addons: [] }
+            ]
+          }
+        ]
+      },
+      '0918302116': {
+        phone: '0918302116',
+        name: '許同學',
+        points: 7,
+        otpVerified: true,
+        votedPoll: true,
+        lineBound: true,
+        lineUserId: 'SIM-STU-HSU',
+        preferences: { rice: '免費加飯', flavors: [] },
+        lastOrder: {
+          menuId: 'pork-chop',
+          name: '招牌黃金滷排骨木盒',
+          rice: '免費加飯',
+          flavors: [],
+          addons: ['香Q滷蛋']
+        },
+        orderHistory: [
+          {
+            id: 'A18',
+            createdAt: new Date(Date.now() - 360000).toISOString(),
+            total: 240,
+            payLabel: 'LINE Pay 已付',
+            items: [
+              { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 125, rice: '免費加飯', flavors: [], addons: ['香Q滷蛋'] },
+              { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 1, unitPrice: 115, rice: '正常飯量', flavors: ['不要滷汁'], addons: [] }
+            ]
+          },
+          {
+            id: 'A11',
+            createdAt: daysAgoIso(3),
+            total: 230,
+            payLabel: 'LINE Pay 已付',
+            items: [
+              { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 2, unitPrice: 115, rice: '免費加飯', flavors: [], addons: [] }
+            ]
+          }
+        ]
+      },
+      '0922418409': {
+        phone: '0922418409',
+        name: '張先生',
+        points: 2,
+        otpVerified: true,
+        votedPoll: false,
+        lineBound: false,
+        lineUserId: '',
+        preferences: { rice: '正常飯量', flavors: [] },
+        lastOrder: {
+          menuId: 'crispy-chicken',
+          name: '脆皮椒鹽大雞腿木盒',
+          rice: '免費加飯',
+          flavors: ['加辣菜脯'],
+          addons: []
+        },
+        orderHistory: [
+          {
+            id: 'A19',
+            createdAt: new Date().toISOString(),
+            total: 230,
+            payLabel: '到店付款',
+            items: [
+              { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
+              { menuId: 'braised-thigh', name: '醬燒去骨雞腿排木盒', qty: 1, unitPrice: 100, rice: '正常飯量', flavors: [], addons: [] }
+            ]
+          }
+        ]
       }
     },
     pollOptions: [
@@ -327,10 +520,182 @@ function createInitialDb() {
   };
 }
 
+// ==================== MEMBER CRM & PREFERENCE ANALYTICS ENGINE ====================
+function computeAnalytics(db) {
+  const dishCounts = {};
+  const dishRevenue = {};
+  db.menu.forEach(m => {
+    dishCounts[m.id] = 0;
+    dishRevenue[m.id] = 0;
+  });
+
+  const riceCounts = { '免費加飯': 0, '正常飯量': 0, '飯少': 0 };
+  const flavorCounts = {
+    '加辣菜脯': 0,
+    '不要滷汁': 0,
+    '主菜分裝': 0,
+    '加購：香Q滷蛋': 0,
+    '加購：古早味紅茶': 0,
+    '加購：主廚例湯': 0
+  };
+
+  let totalOrdersCount = 0;
+  let totalBentosSold = 0;
+  let totalRevenue = 0;
+  let repeatMembers = 0;
+  let lineBoundCount = 0;
+  let dormantCount = 0;
+
+  const memberProfiles = [];
+  const allCusts = Object.values(db.customers || {});
+
+  for (const c of allCusts) {
+    if (c.lineBound) lineBoundCount += 1;
+    const history = Array.isArray(c.orderHistory) ? c.orderHistory : [];
+    const orderCount = history.length;
+    if (orderCount >= 2) repeatMembers += 1;
+
+    let memberSpent = 0;
+    let latestTs = 0;
+    const perMemberDish = {};
+    const perMemberHabits = {};
+
+    for (const ord of history) {
+      totalOrdersCount += 1;
+      memberSpent += Number(ord.total) || 0;
+      totalRevenue += Number(ord.total) || 0;
+      const t = new Date(ord.createdAt || 0).getTime();
+      if (t > latestTs) latestTs = t;
+
+      for (const it of (ord.items || [])) {
+        const q = Number(it.qty) || 1;
+        totalBentosSold += q;
+        if (it.menuId && dishCounts[it.menuId] !== undefined) {
+          dishCounts[it.menuId] += q;
+          dishRevenue[it.menuId] += (Number(it.unitPrice) || 0) * q;
+        }
+        perMemberDish[it.menuId] = (perMemberDish[it.menuId] || 0) + q;
+
+        const r = it.rice || '正常飯量';
+        if (riceCounts[r] !== undefined) riceCounts[r] += q;
+        if (r !== '正常飯量') perMemberHabits[r] = (perMemberHabits[r] || 0) + q;
+
+        for (const fl of (it.flavors || [])) {
+          if (flavorCounts[fl] !== undefined) flavorCounts[fl] += q;
+          perMemberHabits[fl] = (perMemberHabits[fl] || 0) + q;
+        }
+        for (const ad of (it.addons || [])) {
+          const key = `加購：${ad}`;
+          if (flavorCounts[key] !== undefined) flavorCounts[key] += q;
+          perMemberHabits[`常配${ad}`] = (perMemberHabits[`常配${ad}`] || 0) + q;
+        }
+      }
+    }
+
+    const daysSince = latestTs > 0
+      ? Math.max(0, Math.floor((Date.now() - latestTs) / 86400000))
+      : 0;
+    const isDormant = orderCount >= 2 && daysSince >= 14;
+    if (isDormant) dormantCount += 1;
+
+    // Favorite dish
+    let favMenuId = '';
+    let favCount = 0;
+    let memberBentoTotal = 0;
+    for (const [mId, cnt] of Object.entries(perMemberDish)) {
+      memberBentoTotal += cnt;
+      if (cnt > favCount) {
+        favCount = cnt;
+        favMenuId = mId;
+      }
+    }
+    const favMenuObj = db.menu.find(m => m.id === favMenuId);
+    const favPct = memberBentoTotal > 0 ? Math.round((favCount / memberBentoTotal) * 100) : 0;
+
+    // Habit tags (combine saved preferences + top ordered habits)
+    const habitSet = new Set();
+    if (c.preferences?.rice && c.preferences.rice !== '正常飯量') {
+      habitSet.add(c.preferences.rice);
+    }
+    (c.preferences?.flavors || []).forEach(f => habitSet.add(f));
+    Object.entries(perMemberHabits)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .forEach(([tag]) => habitSet.add(tag));
+
+    const phoneStr = String(c.phone || '');
+    const phoneMasked = phoneStr.length >= 10
+      ? `${phoneStr.slice(0, 4)}-***-${phoneStr.slice(-3)}`
+      : phoneStr;
+
+    memberProfiles.push({
+      phone: phoneStr,
+      phoneMasked,
+      name: c.name || '貴賓',
+      points: c.points || 0,
+      lineBound: Boolean(c.lineBound),
+      nudgedAt: c.nudgedAt || null,
+      orderCount,
+      totalSpent: memberSpent,
+      daysSinceLastOrder: daysSince,
+      isDormant,
+      favoriteDishName: favMenuObj ? favMenuObj.name : '尚無紀錄',
+      favoriteDishCount: favCount,
+      favoriteDishPct: favPct,
+      habitTags: Array.from(habitSet).slice(0, 4)
+    });
+  }
+
+  memberProfiles.sort((a, b) => b.totalSpent - a.totalSpent);
+
+  const safeBentoTotal = Math.max(1, totalBentosSold);
+  const dishRanking = db.menu
+    .map(m => ({
+      id: m.id,
+      name: m.name,
+      count: dishCounts[m.id] || 0,
+      revenue: dishRevenue[m.id] || 0,
+      pct: Math.round(((dishCounts[m.id] || 0) / safeBentoTotal) * 100)
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  const riceBreakdown = Object.entries(riceCounts).map(([label, count]) => ({
+    label,
+    count,
+    pct: Math.round((count / safeBentoTotal) * 100)
+  }));
+
+  const flavorBreakdown = Object.entries(flavorCounts)
+    .map(([label, count]) => ({
+      label,
+      count,
+      pct: Math.round((count / safeBentoTotal) * 100)
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  return {
+    summary: {
+      totalMembers: allCusts.length,
+      lineBoundCount,
+      repeatMemberRate: allCusts.length > 0 ? Math.round((repeatMembers / allCusts.length) * 100) : 0,
+      avgOrderValue: totalOrdersCount > 0 ? Math.round(totalRevenue / totalOrdersCount) : 0,
+      totalOrdersCount,
+      totalBentosSold,
+      totalRevenue,
+      dormantCount
+    },
+    dishRanking,
+    riceBreakdown,
+    flavorBreakdown,
+    memberProfiles
+  };
+}
+
 function loadDb() {
   try {
     if (fs.existsSync(DB_PATH)) {
-      return JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+      const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+      if (parsed.schemaVersion === 3) return parsed;
     }
   } catch (err) {
     console.error('Failed loading DB, creating fresh copy:', err);
@@ -378,12 +743,41 @@ function getOrCreateCustomer(rawPhone, name = '') {
       votedPoll: false,
       lineBound: false,
       lineUserId: '',
-      lastOrder: null
+      preferences: { rice: '正常飯量', flavors: [] },
+      lastOrder: null,
+      orderHistory: []
     };
-  } else if (name && name.trim()) {
-    db.customers[phone].name = name.trim();
+  } else {
+    if (name && name.trim()) db.customers[phone].name = name.trim();
+    if (!db.customers[phone].preferences) {
+      db.customers[phone].preferences = { rice: '正常飯量', flavors: [] };
+    }
+    if (!Array.isArray(db.customers[phone].orderHistory)) {
+      db.customers[phone].orderHistory = [];
+    }
   }
   return db.customers[phone];
+}
+
+function recordOrderToMemberHistory(cust, order) {
+  if (!cust) return;
+  if (!Array.isArray(cust.orderHistory)) cust.orderHistory = [];
+  if (cust.orderHistory.some(h => h.id === order.id)) return;
+  cust.orderHistory.unshift({
+    id: order.id,
+    createdAt: order.createdAt,
+    total: order.total,
+    payLabel: order.payLabel,
+    items: order.items.map(it => ({
+      menuId: it.menuId,
+      name: it.name,
+      qty: it.qty,
+      unitPrice: it.unitPrice,
+      rice: it.rice,
+      flavors: it.flavors || [],
+      addons: it.addons || []
+    }))
+  });
 }
 
 function sendJson(res, status, obj) {
@@ -515,17 +909,14 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // 2. Crisp Vector SVG QR Code Generator Endpoint (for Store Flyers & Tabletop Standees)
+    // 2. Vector SVG QR Code Endpoint
     if (req.method === 'GET' && pathname === '/api/qrcode') {
       const targetText = parsedUrl.searchParams.get('text') || getRequestOrigin(req);
       const svg = await QRCode.toString(targetText, {
         type: 'svg',
         margin: 1,
         width: 260,
-        color: {
-          dark: '#231E1A',
-          light: '#FFFFFF'
-        }
+        color: { dark: '#231E1A', light: '#FFFFFF' }
       });
       res.writeHead(200, {
         'Content-Type': 'image/svg+xml; charset=utf-8',
@@ -556,7 +947,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 4. Lookup Customer Loyalty by Phone
+    // 4. Lookup Customer Profile & Order History
     if (req.method === 'GET' && pathname === '/api/customer') {
       const phone = normalizePhone(parsedUrl.searchParams.get('phone') || '');
       const customer = phone && db.customers[phone] ? db.customers[phone] : {
@@ -567,25 +958,41 @@ const server = http.createServer(async (req, res) => {
         votedPoll: false,
         lineBound: false,
         lineUserId: '',
-        lastOrder: null
+        preferences: { rice: '正常飯量', flavors: [] },
+        lastOrder: null,
+        orderHistory: []
       };
       return sendJson(res, 200, { customer });
     }
 
-    // 5. Bind Customer LINE Official Account (LIFF auto-bind or 1-tap bind on Pickup Pass)
-    if (req.method === 'POST' && pathname === '/api/line/bind') {
+    // 5. Save Member Dietary Preferences
+    if (req.method === 'POST' && pathname === '/api/customer/preferences') {
       const body = await readJsonBody(req);
       const phone = normalizePhone(body.phone || '');
       if (phone.length < 9) {
-        return sendJson(res, 400, { error: '請先提供手機門號以綁定熟客集點卡' });
+        return sendJson(res, 400, { error: '請先登入會員門號' });
       }
+      const cust = getOrCreateCustomer(phone, body.name || '');
+      cust.preferences = {
+        rice: body.rice || '正常飯量',
+        flavors: Array.isArray(body.flavors) ? body.flavors : []
+      };
+      saveDb(db);
+      broadcastEvent('customer_updated', { phone });
+      return sendJson(res, 200, { ok: true, customer: cust });
+    }
+
+    // 6. Bind / 1-Tap Login with LINE Account
+    if (req.method === 'POST' && pathname === '/api/line/bind') {
+      const body = await readJsonBody(req);
+      const phone = normalizePhone(body.phone || '') || '0912558829';
       const cust = getOrCreateCustomer(phone, body.displayName || '');
       const firstTimeBind = !cust.lineBound;
       cust.lineBound = true;
-      cust.otpVerified = true; // LINE identity also satisfies anti-no-show verification!
-      cust.lineUserId = body.lineUserId || ('SIM-LINE-' + phone.slice(-4));
+      cust.otpVerified = true;
+      cust.lineUserId = body.lineUserId || cust.lineUserId || ('SIM-LINE-' + phone.slice(-4));
       if (firstTimeBind) {
-        cust.points += 1; // Welcome +1 stamp for joining LINE Official Account!
+        cust.points += 1;
       }
       saveDb(db);
       broadcastEvent('customer_updated', { phone });
@@ -596,23 +1003,23 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 6. Send OTP
+    // 7. Send OTP (Member Login & Cash Verification)
     if (req.method === 'POST' && pathname === '/api/otp/send') {
       const body = await readJsonBody(req);
       const phone = normalizePhone(body.phone);
       if (phone.length < 9) {
-        return sendJson(res, 400, { error: '請輸入有效的手機號碼（例如 0912345678）' });
+        return sendJson(res, 400, { error: '請輸入有效的 10 碼手機號碼' });
       }
       const code = '8888';
       pendingOtps.set(phone, code);
       return sendJson(res, 200, {
         ok: true,
         demoCode: code,
-        message: '驗證碼已發送（展示環境測試碼：8888）'
+        message: '驗證碼已發送（測試驗證碼：8888）'
       });
     }
 
-    // 7. Verify OTP
+    // 8. Verify OTP (Completes Member Login)
     if (req.method === 'POST' && pathname === '/api/otp/verify') {
       const body = await readJsonBody(req);
       const phone = normalizePhone(body.phone);
@@ -627,10 +1034,11 @@ const server = http.createServer(async (req, res) => {
         saveDb(db);
       }
       pendingOtps.delete(phone);
+      broadcastEvent('customer_updated', { phone });
       return sendJson(res, 200, { ok: true, customer: cust });
     }
 
-    // 8. Create Order (+ LINE Pay v3 Request if payMethod === 'linepay')
+    // 9. Create Order
     if (req.method === 'POST' && pathname === '/api/orders') {
       const body = await readJsonBody(req);
       const phone = normalizePhone(body.phone);
@@ -641,7 +1049,7 @@ const server = http.createServer(async (req, res) => {
       const rawItems = Array.isArray(body.items) ? body.items : [];
 
       if (phone.length < 9) {
-        return sendJson(res, 400, { error: '請填寫正確的手機號碼以便取餐核對與累積點數' });
+        return sendJson(res, 400, { error: '請填寫正確的手機號碼以便取餐核對與累積會員點數' });
       }
       if (rawItems.length === 0) {
         return sendJson(res, 400, { error: '購物袋內還沒有餐點喔' });
@@ -649,7 +1057,6 @@ const server = http.createServer(async (req, res) => {
 
       const cust = getOrCreateCustomer(phone, customerName);
 
-      // If opened from LINE Official Account menu, auto-mark verified
       if (source.includes('LINE') && !cust.lineBound) {
         cust.lineBound = true;
         cust.otpVerified = true;
@@ -662,11 +1069,7 @@ const server = http.createServer(async (req, res) => {
       let totalAmount = 0;
       const validatedItems = [];
 
-      const ADDON_PRICES = {
-        '香Q滷蛋': 15,
-        '古早味紅茶': 20,
-        '主廚例湯': 25
-      };
+      const ADDON_PRICES = { '香Q滷蛋': 15, '古早味紅茶': 20, '主廚例湯': 25 };
 
       for (const item of rawItems) {
         const menuObj = db.menu.find(m => m.id === item.menuId);
@@ -705,7 +1108,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (payMethod === 'cash' && !cust.otpVerified) {
-        return sendJson(res, 400, { error: '首次使用到店付款請先完成手機驗證（或綁定 LINE 免驗證）' });
+        return sendJson(res, 400, { error: '首次使用到店付款請先完成手機驗證（或使用 LINE 一鍵登入免驗證）' });
       }
 
       const slotObj = db.timeSlots.find(s => s.label === slotLabel) ||
@@ -840,6 +1243,7 @@ const server = http.createServer(async (req, res) => {
       };
 
       db.orders.unshift(order);
+      recordOrderToMemberHistory(cust, order);
       saveDb(db);
       broadcastEvent('order_created', { orderId: order.id });
 
@@ -851,7 +1255,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 9. Built-in LINE Pay Sandbox Screen
+    // 10. Built-in LINE Pay Sandbox Screen
     if (req.method === 'GET' && pathname === '/linepay-sandbox') {
       const orderId = parsedUrl.searchParams.get('orderId') || '';
       const txId = parsedUrl.searchParams.get('transactionId') || '';
@@ -864,7 +1268,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(renderLinePaySandboxHtml(order, txId));
     }
 
-    // 10. LINE Pay Confirm Callback
+    // 11. LINE Pay Confirm Callback
     if (req.method === 'GET' && pathname === '/api/linepay/confirm') {
       const orderId = parsedUrl.searchParams.get('orderId') || '';
       const transactionId = parsedUrl.searchParams.get('transactionId') || '';
@@ -901,6 +1305,7 @@ const server = http.createServer(async (req, res) => {
             cust.points += order.earnedPoints;
             order.pointsCredited = true;
           }
+          recordOrderToMemberHistory(cust, order);
         }
 
         const slotObj = db.timeSlots.find(s => s.label === order.slot);
@@ -917,7 +1322,7 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
 
-    // 11. Get Single Order Status
+    // 12. Get Single Order Status
     if (req.method === 'GET' && pathname.startsWith('/api/orders/')) {
       const id = decodeURIComponent(pathname.slice('/api/orders/'.length));
       const order = db.orders.find(o => o.id === id);
@@ -926,7 +1331,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { order, customer: cust });
     }
 
-    // 12. Side Dish Wish Poll Vote
+    // 13. Side Dish Wish Poll Vote
     if (req.method === 'POST' && pathname === '/api/poll/vote') {
       const body = await readJsonBody(req);
       const phone = normalizePhone(body.phone || '');
@@ -958,7 +1363,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 13. Kitchen State
+    // 14. Kitchen State (Includes Full Member CRM & Preference Analytics!)
     if (req.method === 'GET' && pathname === '/api/kitchen/state') {
       const visibleOrders = db.orders.filter(o => o.status !== 'pending_payment');
       return sendJson(res, 200, {
@@ -969,6 +1374,7 @@ const server = http.createServer(async (req, res) => {
         orders: visibleOrders,
         pollOptions: db.pollOptions,
         sourceStats: db.sourceStats,
+        analytics: computeAnalytics(db),
         lineOaStatus: {
           liffId: lineOaRuntime.liffId,
           addFriendUrl: lineOaRuntime.addFriendUrl,
@@ -984,7 +1390,20 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 14. Kitchen Advance Order Status (+ Auto LINE Push Notification when status === 'ready')
+    // 15. Kitchen Send Dormant Member Care Coupon Push
+    if (req.method === 'POST' && pathname.startsWith('/api/kitchen/members/') && pathname.endsWith('/nudge')) {
+      const parts = pathname.split('/');
+      const phone = normalizePhone(decodeURIComponent(parts[4]));
+      const cust = db.customers[phone];
+      if (!cust) return sendJson(res, 404, { error: '找不到此會員' });
+      const pushRes = await sendLineCareCouponPush(cust);
+      cust.nudgedAt = new Date().toISOString();
+      saveDb(db);
+      broadcastEvent('customer_updated', { phone });
+      return sendJson(res, 200, { ok: true, pushRes });
+    }
+
+    // 16. Kitchen Advance Order Status
     if (req.method === 'POST' && pathname.startsWith('/api/kitchen/orders/') && pathname.endsWith('/advance')) {
       const parts = pathname.split('/');
       const orderId = decodeURIComponent(parts[4]);
@@ -1026,7 +1445,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, order, linePushResult });
     }
 
-    // 15. Kitchen Toggle Menu Sold-Out
+    // 17. Kitchen Toggle Menu Sold-Out
     if (req.method === 'POST' && pathname.startsWith('/api/kitchen/menu/') && pathname.endsWith('/toggle')) {
       const parts = pathname.split('/');
       const menuId = decodeURIComponent(parts[4]);
@@ -1039,7 +1458,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, item });
     }
 
-    // 16. Kitchen Update Settings, LINE OA & LINE Pay Credentials
+    // 18. Kitchen Update Settings
     if (req.method === 'POST' && pathname === '/api/kitchen/settings') {
       const body = await readJsonBody(req);
       if (body.slotCapacity !== undefined) {
@@ -1077,7 +1496,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 17. Static Files Serving
+    // 19. Static Files Serving
     let relPath = pathname === '/' ? '/index.html' : pathname;
     const safePath = path.normalize(relPath).replace(/^(\.\.[/\\])+/, '');
     const filePath = path.join(PUBLIC_DIR, safePath);

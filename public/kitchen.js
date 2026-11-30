@@ -20,6 +20,8 @@
   const state = {
     activeTab: 'orders',
     posterPreset: 'alley',
+    crmFilter: 'all', // 'all' | 'vip' | 'dormant'
+    crmSearch: '',
     origin: window.location.origin,
     soundOn: true,
     showCompleted: false,
@@ -29,6 +31,7 @@
     orders: [],
     pollOptions: [],
     sourceStats: {},
+    analytics: null,
     lineOaStatus: { liffId: '', addFriendUrl: '', pushConfigured: false },
     linePayStatus: { configured: false, env: 'sandbox', channelIdMasked: '' },
     knownOrderIds: new Set()
@@ -40,7 +43,7 @@
     el.className = 'toast-pill';
     el.textContent = msg;
     stack.appendChild(el);
-    setTimeout(() => el.remove(), 2600);
+    setTimeout(() => el.remove(), 2800);
   }
 
   function playChime() {
@@ -81,6 +84,7 @@
     state.orders = data.orders;
     state.pollOptions = data.pollOptions;
     state.sourceStats = data.sourceStats;
+    state.analytics = data.analytics || null;
     state.lineOaStatus = data.lineOaStatus || state.lineOaStatus;
     state.linePayStatus = data.linePayStatus;
 
@@ -116,7 +120,7 @@
   }
 
   function renderTabs() {
-    ['orders', 'menu', 'lineqr', 'stats'].forEach(t => {
+    ['orders', 'menu', 'stats', 'lineqr'].forEach(t => {
       document.getElementById(`tab-btn-${t}`).classList.toggle('active', state.activeTab === t);
       document.getElementById(`kds-panel-${t}`).classList.toggle('hidden', state.activeTab !== t);
     });
@@ -258,8 +262,185 @@
     });
   }
 
+  function renderCrmAndStatsTab() {
+    const a = state.analytics;
+    if (a) {
+      // 1. 4 KPI Cards
+      document.getElementById('crm-kpi-grid').innerHTML = `
+        <div class="crm-kpi-card">
+          <div class="crm-kpi-label">累積會員數</div>
+          <div class="crm-kpi-val">${a.summary.totalMembers} 位</div>
+          <div class="crm-kpi-sub">💬 已綁定 LINE：${a.summary.lineBoundCount} 位</div>
+        </div>
+        <div class="crm-kpi-card">
+          <div class="crm-kpi-label">熟客回購率</div>
+          <div class="crm-kpi-val" style="color:var(--brand);">${a.summary.repeatMemberRate}%</div>
+          <div class="crm-kpi-sub">二次以上回購會員比例</div>
+        </div>
+        <div class="crm-kpi-card">
+          <div class="crm-kpi-label">平均客單價</div>
+          <div class="crm-kpi-val">NT$ ${a.summary.avgOrderValue}</div>
+          <div class="crm-kpi-sub">累積售出 ${a.summary.totalBentosSold} 個木盒便當</div>
+        </div>
+        <div class="crm-kpi-card">
+          <div class="crm-kpi-label">沉睡熟客預警</div>
+          <div class="crm-kpi-val" style="color:${a.summary.dormantCount > 0 ? 'var(--warning)' : 'var(--success)'};">${a.summary.dormantCount} 位</div>
+          <div class="crm-kpi-sub">超過 14 天未回購熟客</div>
+        </div>
+      `;
+
+      // 2. Main Dish Sales Ranking
+      const maxDishCount = Math.max(1, a.dishRanking[0]?.count || 1);
+      document.getElementById('crm-dish-ranking').innerHTML = a.dishRanking.map((d, idx) => {
+        const barW = Math.round((d.count / maxDishCount) * 100);
+        return `
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:0.86rem;">
+              <span style="font-weight:700;">${idx === 0 ? '🏆 ' : `${idx + 1}. `}${d.name}</span>
+              <span style="font-size:0.8rem;color:var(--text-secondary);"><strong>${d.count} 份</strong> (${d.pct}%) · NT$ ${d.revenue}</span>
+            </div>
+            <div class="slot-bar-track" style="height:8px;margin-top:5px;">
+              <div class="slot-bar-fill" style="width:${barW}%;"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 3. Rice & Taste Preferences Breakdown
+      document.getElementById('crm-taste-stats').innerHTML = `
+        <div>
+          <div style="font-size:0.82rem;font-weight:700;margin-bottom:8px;">飯量增減選擇比例</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+            ${a.riceBreakdown.map(r => `
+              <div style="padding:10px;border-radius:var(--radius-md);background:var(--bg-subtle);text-align:center;">
+                <div style="font-size:0.78rem;color:var(--text-secondary);">${r.label}</div>
+                <div style="font-size:1.15rem;font-weight:800;margin-top:2px;color:var(--brand);">${r.pct}%</div>
+                <div style="font-size:0.72rem;color:var(--text-muted);">${r.count} 份</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:0.82rem;font-weight:700;margin-bottom:8px;">熱門口味微調與單點加購比例</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            ${a.flavorBreakdown.map(f => `
+              <div style="padding:7px 12px;border-radius:var(--radius-pill);background:var(--bg-subtle);font-size:0.8rem;font-weight:600;">
+                ${f.label} <strong style="color:var(--brand);margin-left:4px;">${f.pct}%</strong> <span style="color:var(--text-muted);font-size:0.74rem;">(${f.count})</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      // 4. Member Directory & Individual Preference Profiles
+      document.querySelectorAll('[data-crm-filter]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.crmFilter === state.crmFilter);
+      });
+
+      const q = state.crmSearch.trim().toLowerCase();
+      const filteredMembers = a.memberProfiles.filter(m => {
+        const matchFilter =
+          state.crmFilter === 'all' ||
+          (state.crmFilter === 'vip' && m.orderCount >= 2) ||
+          (state.crmFilter === 'dormant' && m.isDormant);
+        const matchSearch =
+          !q ||
+          m.name.toLowerCase().includes(q) ||
+          m.phone.includes(q) ||
+          m.favoriteDishName.toLowerCase().includes(q);
+        return matchFilter && matchSearch;
+      });
+
+      const membersEl = document.getElementById('crm-members-list');
+      if (filteredMembers.length === 0) {
+        membersEl.innerHTML = `
+          <div style="padding:28px;text-align:center;color:var(--text-secondary);font-size:0.88rem;">
+            沒有符合篩選條件的會員紀錄
+          </div>
+        `;
+      } else {
+        membersEl.innerHTML = filteredMembers.map(m => `
+          <div class="member-row-card">
+            <div style="space-y:4px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:1rem;">${m.name}</strong>
+                <span style="font-size:0.8rem;color:var(--text-secondary);">${m.phoneMasked}</span>
+                ${m.lineBound ? `<span class="pay-tag paid" style="padding:2px 8px;font-size:0.72rem;">💬 LINE好友</span>` : ''}
+                <span class="dish-badge highlight" style="margin:0;">🎁 ${m.points}/10 點</span>
+                ${m.isDormant
+                  ? `<span class="pay-tag unpaid" style="padding:2px 8px;font-size:0.72rem;">⚠️ ${m.daysSinceLastOrder} 天未回購</span>`
+                  : `<span style="font-size:0.76rem;color:var(--text-muted);">${m.daysSinceLastOrder === 0 ? '今日到訪' : `${m.daysSinceLastOrder} 天前到訪`}</span>`
+                }
+              </div>
+
+              <div style="font-size:0.84rem;color:var(--text-main);margin-top:6px;">
+                累積 <strong>${m.orderCount} 單（NT$ ${m.totalSpent}）</strong>
+                · ❤️ 最愛主餐：<strong style="color:var(--brand);">${m.favoriteDishName}</strong> (${m.favoriteDishPct}%)
+              </div>
+
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;">
+                ${m.habitTags.length > 0
+                  ? m.habitTags.map(tag => `<span class="habit-pill">#${tag}</span>`).join('')
+                  : `<span style="font-size:0.76rem;color:var(--text-muted);">習慣標準飯量與原味</span>`
+                }
+              </div>
+            </div>
+
+            <div style="flex-shrink:0;">
+              ${m.isDormant && m.lineBound
+                ? (m.nudgedAt
+                    ? `<span style="font-size:0.8rem;font-weight:700;color:var(--success);">✓ 已發送回購禮券</span>`
+                    : `<button type="button" class="btn-linepay-full" style="width:auto;padding:9px 15px;font-size:0.8rem;" data-nudge-phone="${m.phone}" data-nudge-name="${m.name}">
+                        💬 發送 LINE 回購招待券
+                      </button>`)
+                : ''
+              }
+            </div>
+          </div>
+        `).join('');
+
+        membersEl.querySelectorAll('[data-nudge-phone]').forEach(btn => {
+          btn.onclick = async () => {
+            const phone = btn.dataset.nudgePhone;
+            const name = btn.dataset.nudgeName;
+            await fetch(`/api/kitchen/members/${encodeURIComponent(phone)}/nudge`, { method: 'POST' });
+            await fetchKitchenState(false);
+            showToast(`💬 已透過 LINE 發送「免費招待滷蛋回購券」給 ${name}！`);
+          };
+        });
+      }
+    }
+
+    // 5. Side Dish Poll & Traffic Stats
+    const sorted = [...state.pollOptions].sort((a, b) => b.votes - a.votes);
+    const maxV = Math.max(1, sorted[0]?.votes || 1);
+    document.getElementById('kds-poll-bars').innerHTML = sorted.map((opt, idx) => {
+      const pct = Math.round((opt.votes / maxV) * 100);
+      return `
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:0.86rem;font-weight:600;margin-bottom:4px;">
+            <span>${idx < 3 ? '🔥 ' : ''}${opt.name}</span>
+            <span>${opt.votes} 票</span>
+          </div>
+          <div class="slot-bar-track" style="height:8px;">
+            <div class="slot-bar-fill" style="width:${pct}%;"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const entries = Object.entries(state.sourceStats);
+    const total = Math.max(1, entries.reduce((s, [, v]) => s + v, 0));
+    document.getElementById('kds-source-list').innerHTML = entries.map(([k, v]) => `
+      <div style="padding:13px 16px;border-radius:var(--radius-md);background:var(--bg-subtle);display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:0.86rem;font-weight:600;">${k}</span>
+        <span style="font-size:1.05rem;font-weight:800;">${v} 單 <span style="font-size:0.84rem;color:var(--brand);">(${Math.round((v / total) * 100)}%)</span></span>
+      </div>
+    `).join('');
+  }
+
   function renderLineQrAndPayTab() {
-    // Poster preview
     const preset = POSTER_PRESETS[state.posterPreset] || POSTER_PRESETS.alley;
     const targetUrl = getPosterTargetUrl();
     document.getElementById('poster-headline').innerHTML = preset.headline;
@@ -275,7 +456,6 @@
       btn.classList.toggle('active', btn.dataset.posterPreset === state.posterPreset);
     });
 
-    // LINE OA Pill
     const oaPill = document.getElementById('lineoa-status-pill');
     if (state.lineOaStatus.pushConfigured || state.lineOaStatus.liffId) {
       oaPill.textContent = '已綁定官方 LINE 設定';
@@ -285,7 +465,6 @@
       oaPill.className = 'pay-tag unpaid';
     }
 
-    // LINE Pay Pill
     const lpPill = document.getElementById('linepay-status-pill');
     if (state.linePayStatus.configured) {
       lpPill.textContent = `已連線 LINE Pay (${state.linePayStatus.env} · ${state.linePayStatus.channelIdMasked})`;
@@ -296,40 +475,12 @@
     }
   }
 
-  function renderStatsTab() {
-    const sorted = [...state.pollOptions].sort((a, b) => b.votes - a.votes);
-    const maxV = Math.max(1, sorted[0]?.votes || 1);
-    document.getElementById('kds-poll-bars').innerHTML = sorted.map((opt, idx) => {
-      const pct = Math.round((opt.votes / maxV) * 100);
-      return `
-        <div>
-          <div style="display:flex;justify-content:space-between;font-size:0.88rem;font-weight:600;margin-bottom:4px;">
-            <span>${idx < 3 ? '🔥 ' : ''}${opt.name}</span>
-            <span>${opt.votes} 票</span>
-          </div>
-          <div class="slot-bar-track" style="height:9px;">
-            <div class="slot-bar-fill" style="width:${pct}%;"></div>
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    const entries = Object.entries(state.sourceStats);
-    const total = Math.max(1, entries.reduce((s, [, v]) => s + v, 0));
-    document.getElementById('kds-source-list').innerHTML = entries.map(([k, v]) => `
-      <div style="padding:16px;border-radius:var(--radius-md);background:var(--bg-subtle);">
-        <div style="font-size:0.82rem;color:var(--text-secondary);">${k}</div>
-        <div style="font-size:1.5rem;font-weight:800;margin-top:4px;">${v} 單 <span style="font-size:0.9rem;color:var(--brand);">(${Math.round((v / total) * 100)}%)</span></div>
-      </div>
-    `).join('');
-  }
-
   function renderAll() {
     renderTabs();
     renderOrdersTab();
     renderMenuTab();
+    renderCrmAndStatsTab();
     renderLineQrAndPayTab();
-    renderStatsTab();
   }
 
   // Bind UI controls
@@ -339,6 +490,18 @@
       renderAll();
     };
   });
+
+  document.querySelectorAll('[data-crm-filter]').forEach(btn => {
+    btn.onclick = () => {
+      state.crmFilter = btn.dataset.crmFilter;
+      renderCrmAndStatsTab();
+    };
+  });
+
+  document.getElementById('crm-member-search').oninput = (e) => {
+    state.crmSearch = e.target.value;
+    renderCrmAndStatsTab();
+  };
 
   document.querySelectorAll('[data-poster-preset]').forEach(btn => {
     btn.onclick = () => {
