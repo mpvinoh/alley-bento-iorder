@@ -1,0 +1,16 @@
+{
+  "name": "hiyori-alley-bento-iorder",
+  "version": "1.0.0",
+  "description": "巷弄便當店智慧點餐快取系統（支援 LINE Pay Online API v3、買10送1熟客集點、配菜許願問卷與即時廚房接單看板）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}
