@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>店家接單後台｜日和木盒便當</title>
+  <link rel="stylesheet" href="/index.css" />
+</head>
+<body>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <header class="site-header">
+    <div class="header-inner" style="max-width:1080px;">
+      <div class="brand-block">
+        <h1>📟 日和木盒・廚房接單平板</h1>
+        <div class="status-line">
+          <span class="live-dot"></span>
+          <span id="kds-live-summary">即時連線同步中</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-kds-sound" class="pill-action" type="button">🔔 提示音：開</button>
+        <a href="/" class="pill-action" style="text-decoration:none;">📱 返回顧客點餐頁</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="kds-shell">
+
+    <!-- Clean 4-Tab Switcher -->
+    <div style="margin-top:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <nav class="kds-tabs" aria-label="後台功能分頁">
+        <button type="button" class="kds-tab active" data-kds-tab="orders" id="tab-btn-orders">📋 即時接單看板</button>
+        <button type="button" class="kds-tab" data-kds-tab="menu" id="tab-btn-menu">🍱 餐點供應與產能</button>
+        <button type="button" class="kds-tab" data-kds-tab="lineqr" id="tab-btn-lineqr">💬 LINE 整合與傳單 QR</button>
+        <button type="button" class="kds-tab" data-kds-tab="stats" id="tab-btn-stats">📊 配菜許願與引流統計</button>
+      </nav>
+    </div>
+
+    <!-- TAB 1: LIVE ORDERS & 10-MIN GUARDRAILS -->
+    <section id="kds-panel-orders">
+      <div id="kds-slot-strip" class="slot-strip"></div>
+      <div id="kds-orders-grid" class="kds-orders-grid"></div>
+      <div style="margin-top:24px;text-align:center;">
+        <button id="btn-toggle-completed" type="button" class="pill-action">顯示已完成歷史訂單</button>
+      </div>
+      <div id="kds-completed-grid" class="kds-orders-grid hidden"></div>
+    </section>
+
+    <!-- TAB 2: MENU SOLD-OUT & CAPACITY SETTINGS -->
+    <section id="kds-panel-menu" class="hidden" style="margin-top:18px;display:grid;grid-template-columns:1fr;gap:18px;">
+      <div class="info-card">
+        <h2 style="font-size:1.05rem;font-weight:700;">⚡ 主餐供應狀態（一鍵售完同步）</h2>
+        <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">切換後，所有顧客手機點餐畫面會在 1 秒內自動更新，避免超賣。</p>
+        <div id="kds-menu-toggles" class="menu-grid" style="margin-top:14px;"></div>
+      </div>
+
+      <div class="info-card">
+        <h2 style="font-size:1.05rem;font-weight:700;">⚙️ 產能護欄與今日配菜公告</h2>
+        <div style="margin-top:14px;display:grid;grid-template-columns:1fr;gap:12px;">
+          <div>
+            <label style="display:block;font-size:0.84rem;font-weight:700;margin-bottom:6px;">每 10 分鐘線上接單上限（防尖峰爆單）</label>
+            <select id="input-slot-cap" class="input-clean" style="max-width:240px;">
+              <option value="8">每 10 分鐘最多 8 個便當</option>
+              <option value="10">每 10 分鐘最多 10 個便當</option>
+              <option value="15">每 10 分鐘最多 15 個便當</option>
+              <option value="20">每 10 分鐘最多 20 個便當</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:0.84rem;font-weight:700;margin-bottom:6px;">今日固定現炒配菜說明</label>
+            <input id="input-daily-veg" class="input-clean" type="text" />
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button id="btn-save-ops" type="button" class="btn-redeem" style="padding:10px 20px;">儲存營業設定</button>
+            <button id="btn-reset-slots" type="button" class="pill-action">重置今日時段已訂名額</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LINE OA + FLYER QR POSTER STUDIO + LINE PAY -->
+    <section id="kds-panel-lineqr" class="hidden" style="margin-top:18px;display:grid;grid-template-columns:1fr;gap:18px;">
+
+      <!-- Printable QR Standee / Flyer Studio -->
+      <div class="info-card">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>
+            <h2 style="font-size:1.08rem;font-weight:700;">🖨️ 店面立牌／傳單「一碼雙效 QR Code 海報產生器」</h2>
+            <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">
+              一張傳單只印一個 QR Code！若已填入下方 LIFF ID，掃碼會自動在 LINE 內打開點餐頁並引導加好友；未填時則導向公開點餐網頁並自動統計掃碼來源。
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-copy-qr-url" type="button" class="pill-action">🔗 複製掃碼網址</button>
+            <button id="btn-print-poster" type="button" class="btn-redeem" style="padding:9px 18px;">🖨️ 列印立牌 / 傳單</button>
+          </div>
+        </div>
+
+        <!-- 3 Poster Scenarios -->
+        <div style="margin:16px 0;display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="choice-btn active" data-poster-preset="alley" style="padding:8px 16px;">📍 巷口引流立牌</button>
+          <button type="button" class="choice-btn" data-poster-preset="campus" style="padding:8px 16px;">🎓 大學生宿舍傳單</button>
+          <button type="button" class="choice-btn" data-poster-preset="counter" style="padding:8px 16px;">🏪 店內櫃檯立牌</button>
+        </div>
+
+        <!-- Printable Standee Card -->
+        <div id="printable-poster-area" class="poster-card">
+          <div style="font-size:0.78rem;font-weight:800;letter-spacing:0.08em;color:var(--brand);">日和木盒便當 · 線上快取免排隊</div>
+          <h3 id="poster-headline" style="font-size:1.35rem;font-weight:800;margin-top:6px;line-height:1.3;">
+            巷內 30m 現做便當<br />手機掃碼先點・到了直接拿！
+          </h3>
+          <div class="poster-qr-frame">
+            <img id="poster-qr-img" src="/api/qrcode?text=http://localhost:3000" alt="點餐與加 LINE 專屬 QR Code" />
+          </div>
+          <div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#EAFBF0;color:#059642;font-size:0.82rem;font-weight:800;">
+            💬 支援 LINE 點餐通知 ＆ LINE Pay 快取
+          </div>
+          <p id="poster-subcopy" style="font-size:0.86rem;color:var(--text-main);font-weight:600;margin-top:10px;">
+            🎁 加 LINE 好友領 1 點，集滿 10 個免費送「招牌滷排骨便當」！
+          </p>
+          <p style="font-size:0.78rem;color:var(--text-secondary);margin-top:8px;">
+            📍 復興南路轉角 7-ELEVEN 旁巷子轉入 30 公尺右手邊
+          </p>
+        </div>
+      </div>
+
+      <!-- LINE Official Account Rich Menu Blueprint + LIFF / Push Settings -->
+      <div class="info-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div>
+            <h2 style="font-size:1.05rem;font-weight:700;">💬 LINE 官方帳號整合（LIFF 免打字點餐 ＋ 出餐自動推播）</h2>
+            <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">
+              免費創立 LINE 官方帳號後，可把下方三格設為聊天室底部「圖文選單」，並在廚房按「通知可取餐」時自動推播 LINE 卡片給客人。
+            </p>
+          </div>
+          <span id="lineoa-status-pill" class="pay-tag unpaid">模擬推播預覽模式</span>
+        </div>
+
+        <!-- Recommended Rich Menu Layout Visual -->
+        <div style="margin-top:14px;">
+          <div style="font-size:0.8rem;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">📱 LINE 聊天室底部「圖文選單（Rich Menu）」推薦三格配置：</div>
+          <div class="rich-menu-mock">
+            <div class="rm-cell primary">
+              <div style="font-size:1.4rem;">🍱</div>
+              <div style="font-weight:800;font-size:0.95rem;margin-top:4px;">立即預訂便當</div>
+              <div style="font-size:0.76rem;opacity:0.85;margin-top:2px;">免排隊・支援 LINE Pay</div>
+            </div>
+            <div class="rm-cell">
+              <div style="font-weight:700;font-size:0.86rem;">🎁 熟客買 10 送 1</div>
+              <div style="font-size:0.74rem;color:var(--text-secondary);margin-top:2px;">查詢點數與免費換排骨</div>
+            </div>
+            <div class="rm-cell">
+              <div style="font-weight:700;font-size:0.86rem;">📍 巷口怎麼走</div>
+              <div style="font-size:0.74rem;color:var(--text-secondary);margin-top:2px;">7-11 旁轉入 30m 實景圖</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:16px;display:grid;grid-template-columns:1fr;gap:10px;">
+          <div class="field-row">
+            <input id="oa-liff-id" class="input-clean" type="text" placeholder="LINE LIFF ID (例: 2001234567-AbcdEfgh)" />
+            <input id="oa-friend-url" class="input-clean" type="url" placeholder="加好友連結 (例: https://lin.ee/xxxxx，選填)" />
+          </div>
+          <input id="oa-access-token" class="input-clean" type="password" placeholder="LINE Messaging API Channel Access Token（用於自動發送取餐通知）" />
+          <div>
+            <button id="btn-save-lineoa" type="button" class="btn-linepay-full" style="width:auto;padding:11px 22px;font-size:0.88rem;">
+              儲存 LINE 官方帳號設定
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LINE Pay Online API v3 Settings -->
+      <div class="info-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div>
+            <h2 style="font-size:1.05rem;font-weight:700;">💳 LINE Pay Online API v3 金流收款設定</h2>
+            <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">
+              未填金鑰時預設使用內建 Sandbox 模擬頁；申請合作商店核准後填入即可正式刷卡收款。
+            </p>
+          </div>
+          <span id="linepay-status-pill" class="pay-tag unpaid">內建 Sandbox 模擬中</span>
+        </div>
+
+        <div style="margin-top:14px;display:grid;grid-template-columns:1fr;gap:10px;">
+          <div class="field-row">
+            <input id="lp-channel-id" class="input-clean" type="text" placeholder="LINE Pay Channel ID" />
+            <input id="lp-channel-secret" class="input-clean" type="password" placeholder="LINE Pay Channel Secret" />
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <select id="lp-env" class="input-clean" style="max-width:220px;">
+              <option value="sandbox">Sandbox 測試環境</option>
+              <option value="production">Production 正式上線環境</option>
+            </select>
+            <button id="btn-save-linepay" type="button" class="btn-redeem" style="padding:11px 22px;font-size:0.88rem;">
+              套用 LINE Pay 金鑰
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SIDE DISH POLL & TRAFFIC STATS -->
+    <section id="kds-panel-stats" class="hidden" style="margin-top:18px;display:grid;grid-template-columns:1fr;gap:18px;">
+      <div class="info-card">
+        <h2 style="font-size:1.05rem;font-weight:700;">🗳️ 明日配菜許願池即時排行</h2>
+        <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">顧客在等餐頁面點選的真實口味偏好，方便主廚決定明日採買菜單</p>
+        <div id="kds-poll-bars" style="margin-top:16px;display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+
+      <div class="info-card">
+        <h2 style="font-size:1.05rem;font-weight:700;">📍 巷弄客源曝光管道統計</h2>
+        <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">追蹤客人是透過 LINE 圖文選單、Google 搜尋還是巷口立牌 QR Code 進站</p>
+        <div id="kds-source-list" style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="/kitchen.js"></script>
+</body>
+</html>

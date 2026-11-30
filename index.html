@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>日和木盒便當｜巷弄現做木片便當・線上預訂免排隊</title>
+  <meta name="description" content="藏身復興南路巷弄 30 公尺的現做溫潤木片便當。手機免下載秒點餐、支援 LINE Pay 線上付款免排隊快取、熟客買 10 送 1 免費換排骨便當。" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#C2491D" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="日和便當" />
+  <link rel="stylesheet" href="/index.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Restaurant",
+    "name": "日和木盒便當",
+    "servesCuisine": "台式木片便當",
+    "priceRange": "$100-$130",
+    "description": "巷弄內現炸脆皮雞腿、古早味滷排骨與清爽舒肥木盒便當，支援線上預訂快取與 LINE Pay 支付。",
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "台北市大安區",
+      "streetAddress": "復興南路二段巷內 30 公尺"
+    }
+  }
+  </script>
+</head>
+<body>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- Clean Minimal Sticky Header -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <h1 id="store-title">日和木盒便當</h1>
+        <div class="status-line">
+          <span class="live-dot"></span>
+          <span>營業中・最快</span>
+          <span id="header-earliest-time" class="status-highlight">12:10 取餐</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-open-alley" class="pill-action" type="button">
+          <span>📍 怎麼走</span>
+        </button>
+        <button id="btn-open-loyalty" class="pill-action" type="button">
+          <span id="header-loyalty-label">🎁 集點 0/10</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-shell">
+
+    <!-- Active Order Switch Bar (Appears only when an active order exists) -->
+    <div id="active-order-banner" class="order-active-banner hidden">
+      <div>
+        <div id="banner-order-title" class="left">取餐單號 #A20・製作準備中</div>
+        <div id="banner-order-sub" class="sub">預計 12:10 取餐・點右側隨時查看進度與路線</div>
+      </div>
+      <button id="btn-toggle-order-view" class="btn-soft-brand" type="button">查看取餐單</button>
+    </div>
+
+    <!-- ==================== VIEW A: CLEAN MENU BROWSING ==================== -->
+    <section id="section-menu-view">
+
+      <!-- Calm 10-Get-1 Loyalty Strip -->
+      <div id="loyalty-strip" class="loyalty-strip"></div>
+
+      <!-- Returning Customer 1-Tap Reorder Row -->
+      <div id="quick-reorder-row" class="reorder-bar hidden"></div>
+
+      <!-- Single-Row Category Filter + Search Toggle -->
+      <div class="filter-toolbar">
+        <nav id="category-tabs" class="category-tabs" aria-label="餐點分類"></nav>
+        <button id="btn-search-toggle" class="btn-search-toggle" type="button" aria-label="搜尋餐點" title="搜尋餐點">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Collapsible Clean Search Box -->
+      <div id="search-box-wrap" class="search-box-wrap hidden">
+        <input id="search-input" class="search-input" type="search" placeholder="輸入關鍵字找餐，例如：雞腿、排骨、鯖魚、百元..." />
+        <button id="btn-search-clear" class="search-clear hidden" type="button">✕</button>
+      </div>
+
+      <!-- Subtle Daily Side Dishes Line -->
+      <p id="daily-veg-note" class="daily-veg-note">
+        今日現炒四配菜：蒜炒脆高麗菜、番茄滑蛋、清炒時蔬、香滷豆干（每日更換，統一搭配出餐更迅速）
+      </p>
+
+      <!-- Clean Photo Bento Grid -->
+      <div id="menu-grid" class="menu-grid"></div>
+    </section>
+
+    <!-- ==================== VIEW B: CALM ORDER PICKUP PASS ==================== -->
+    <section id="section-tracking-view" class="tracking-wrap hidden"></section>
+
+    <!-- Quiet Footer with Store KDS Link -->
+    <footer class="site-footer">
+      <span>日和木盒便當 · 復興南路二段巷內 30m（7-ELEVEN 旁轉入）</span>
+      <a id="link-kitchen-kds" href="/kitchen.html">📟 店家接單後台</a>
+    </footer>
+  </main>
+
+  <!-- Floating Shopping Bag Bar -->
+  <div id="floating-cart-wrap" class="floating-cart-wrap hidden">
+    <button id="btn-open-checkout" class="floating-cart-btn" type="button">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span id="cart-badge-count" class="cart-badge-count">1</span>
+        <span style="font-weight:700;font-size:0.95rem;">查看購物袋・去結帳</span>
+      </div>
+      <span id="cart-total-text" style="font-weight:800;font-size:0.98rem;">NT$ 130 ➔</span>
+    </button>
+  </div>
+
+  <!-- ==================== SHEET 1: DISH CUSTOMIZATION ==================== -->
+  <div id="modal-customize" class="sheet-backdrop hidden" role="dialog" aria-modal="true">
+    <div id="customize-panel" class="sheet-panel"></div>
+  </div>
+
+  <!-- ==================== SHEET 2: CHECKOUT & LINE PAY ==================== -->
+  <div id="modal-checkout" class="sheet-backdrop hidden" role="dialog" aria-modal="true">
+    <div id="checkout-panel" class="sheet-panel"></div>
+  </div>
+
+  <!-- ==================== SHEET 3: ALLEY PHOTO GUIDE ==================== -->
+  <div id="modal-alley" class="sheet-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="sheet-panel">
+      <div class="sheet-header">
+        <div>
+          <h2 style="font-size:1.15rem;font-weight:700;">📍 巷口怎麼走進來？</h2>
+          <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">從大馬路轉進來只需步行 30 秒，取餐免久停</p>
+        </div>
+        <button id="btn-close-alley" class="btn-close-circle" type="button">✕</button>
+      </div>
+      <img src="/images/alley_guide.jpg" alt="巷口 7-ELEVEN 旁木質招牌便當店實景" class="alley-photo" />
+      <div style="display:grid;grid-template-columns:1fr;gap:10px;font-size:0.88rem;color:var(--text-main);">
+        <div style="padding:12px 14px;border-radius:var(--radius-md);background:var(--bg-subtle);">
+          <strong>1. 認明巷口超商</strong>：復興南路二段看到轉角 <strong>7-ELEVEN</strong> 旁巷子轉入。
+        </div>
+        <div style="padding:12px 14px;border-radius:var(--radius-md);background:var(--bg-subtle);">
+          <strong>2. 暖光木盒招牌</strong>：進巷即見暖黃燈光的「日和木盒便當」，線上預訂直接於櫃檯報單號快取。
+        </div>
+      </div>
+      <div style="margin-top:18px;">
+        <button id="btn-confirm-alley" class="btn-primary-full" type="button">清楚了，開始選餐</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SHEET 4: LOYALTY ACCOUNT & DEMO SWITCH ==================== -->
+  <div id="modal-loyalty" class="sheet-backdrop hidden" role="dialog" aria-modal="true">
+    <div id="loyalty-panel" class="sheet-panel"></div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
