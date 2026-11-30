@@ -22,11 +22,14 @@
   ];
 
   const STORAGE_KEYS = {
+    loggedIn: 'hiyori_member_logged_in',
     phone: 'hiyori_customer_phone',
     name: 'hiyori_customer_name',
     activeOrder: 'hiyori_active_order_id',
     source: 'hiyori_traffic_source'
   };
+
+  const savedLoggedFlag = localStorage.getItem(STORAGE_KEYS.loggedIn);
 
   const state = {
     store: {
@@ -39,16 +42,31 @@
     menu: [],
     timeSlots: [],
     pollOptions: [],
+    isLoggedIn: savedLoggedFlag === null ? true : savedLoggedFlag === '1',
+    memberDrawerTab: 'prefs', // 'prefs' | 'history'
+    loginForm: {
+      phone: '',
+      name: '',
+      otpSent: false,
+      otpCode: ''
+    },
+    draftPrefs: {
+      rice: '正常飯量',
+      flavors: []
+    },
     customer: {
       phone: localStorage.getItem(STORAGE_KEYS.phone) || '0912558829',
       name: localStorage.getItem(STORAGE_KEYS.name) || '陳同學',
       points: 0,
       otpVerified: false,
       votedPoll: false,
-      lastOrder: null
+      lineBound: false,
+      preferences: { rice: '正常飯量', flavors: [] },
+      lastOrder: null,
+      orderHistory: []
     },
     source: 'Google搜尋/地圖',
-    activeView: 'menu', // 'menu' | 'tracking'
+    activeView: 'menu',
     selectedCategory: 'all',
     searchOpen: false,
     searchQuery: '',
@@ -56,7 +74,7 @@
     customizing: null,
     checkout: {
       slot: '',
-      payMethod: 'linepay', // 'linepay' | 'cash'
+      payMethod: 'linepay',
       otpSent: false,
       otpCode: '',
       submitting: false
@@ -99,6 +117,28 @@
     return String(v).replace(/\D/g, '');
   }
 
+  function formatShortDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return `${d.getMonth() + 1}/${d.getDate()}`;
+  }
+
+  function getPersonalTopDish() {
+    if (!state.isLoggedIn || !Array.isArray(state.customer.orderHistory) || state.customer.orderHistory.length === 0) {
+      return null;
+    }
+    const counts = {};
+    state.customer.orderHistory.forEach(ord => {
+      (ord.items || []).forEach(it => {
+        const key = it.name.replace(/（10點兌換）/, '');
+        counts[key] = (counts[key] || 0) + (Number(it.qty) || 1);
+      });
+    });
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    return sorted.length > 0 ? { name: sorted[0][0], count: sorted[0][1] } : null;
+  }
+
   function getCartTotalBentos() {
     return state.cart.reduce((s, i) => s + i.qty, 0);
   }
@@ -122,28 +162,42 @@
     return state.timeSlots[state.timeSlots.length - 1] || { label: '12:10–12:20', short: '12:10', booked: 0 };
   }
 
-  async function bindLineAccount(lineUserId = '', displayName = '') {
+  function syncDraftPrefsFromCustomer() {
+    const p = state.customer.preferences || { rice: '正常飯量', flavors: [] };
+    state.draftPrefs = {
+      rice: p.rice || '正常飯量',
+      flavors: Array.isArray(p.flavors) ? [...p.flavors] : []
+    };
+  }
+
+  async function bindLineAccount(lineUserId = '', displayName = '', customPhone = '') {
+    const targetPhone = normalizePhone(customPhone || state.customer.phone) || '0912558829';
     const res = await fetch('/api/line/bind', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        phone: state.customer.phone,
+        phone: targetPhone,
         lineUserId,
-        displayName: displayName || state.customer.name
+        displayName: displayName || state.customer.name || 'LINE會員'
       })
     });
     const data = await res.json();
     if (!res.ok) {
-      showToast(data.error || 'LINE 綁定失敗');
+      showToast(data.error || 'LINE 登入失敗');
       return false;
     }
     if (data.customer) {
       state.customer = { ...state.customer, ...data.customer };
+      state.isLoggedIn = true;
+      localStorage.setItem(STORAGE_KEYS.loggedIn, '1');
+      localStorage.setItem(STORAGE_KEYS.phone, state.customer.phone);
+      localStorage.setItem(STORAGE_KEYS.name, state.customer.name);
+      syncDraftPrefsFromCustomer();
     }
     if (state.lineOa.addFriendUrl) {
       window.open(state.lineOa.addFriendUrl, '_blank', 'noopener');
     }
-    showToast(data.bonusGranted ? '💬 已開啟 LINE 出餐通知！首次綁定贈送 +1 點熟客章' : '💬 已開啟 LINE 官方帳號出餐通知');
+    showToast(data.bonusGranted ? '💬 LINE 登入成功！首次綁定贈送 +1 點熟客章' : `💬 歡迎回來，${state.customer.name}！`);
     renderAll();
     return true;
   }
@@ -160,11 +214,7 @@
           state.source = 'LINE官方帳號選單';
           localStorage.setItem(STORAGE_KEYS.source, state.source);
           const profile = await window.liff.getProfile();
-          if (profile?.displayName && !localStorage.getItem(STORAGE_KEYS.name)) {
-            state.customer.name = profile.displayName;
-            localStorage.setItem(STORAGE_KEYS.name, profile.displayName);
-          }
-          if (profile?.userId && state.customer.phone.length >= 9 && !state.customer.lineBound) {
+          if (profile?.userId) {
             await bindLineAccount(profile.userId, profile.displayName);
           }
           renderAll();
@@ -187,7 +237,7 @@
       state.source = localStorage.getItem(STORAGE_KEYS.source) || 'Google搜尋/地圖';
     }
 
-    const phone = normalizePhone(state.customer.phone);
+    const phone = state.isLoggedIn ? normalizePhone(state.customer.phone) : '';
     const res = await fetch(`/api/bootstrap?phone=${encodeURIComponent(phone)}&src=${encodeURIComponent(state.source)}`);
     const data = await res.json();
 
@@ -199,14 +249,11 @@
       state.lineOa = data.lineOa;
       if (data.lineOa.liffId) initLineLiffIfConfigured(data.lineOa.liffId);
     }
-    if (data.customer) {
-      state.customer = {
-        ...state.customer,
-        ...data.customer
-      };
+    if (state.isLoggedIn && data.customer) {
+      state.customer = { ...state.customer, ...data.customer };
+      syncDraftPrefsFromCustomer();
     }
 
-    // Handle redirect back from LINE Pay confirm or cancel
     const returnedOrderId = urlParams.get('orderId');
     const paidFlag = urlParams.get('paid');
     const linepayFlag = urlParams.get('linepay');
@@ -238,17 +285,22 @@
       if (data.order && data.order.status !== 'pending_payment') {
         state.activeOrder = data.order;
       }
-      if (data.customer) {
+      if (state.isLoggedIn && data.customer && data.customer.phone === state.customer.phone) {
         state.customer = { ...state.customer, ...data.customer };
+        syncDraftPrefsFromCustomer();
       }
     } catch (_) {}
   }
 
-  async function lookupCustomerByPhone(phoneRaw) {
+  async function lookupCustomerByPhone(phoneRaw, markLoggedIn = false) {
     const clean = normalizePhone(phoneRaw);
     state.customer.phone = clean;
     if (clean.length < 9) return;
     localStorage.setItem(STORAGE_KEYS.phone, clean);
+    if (markLoggedIn) {
+      state.isLoggedIn = true;
+      localStorage.setItem(STORAGE_KEYS.loggedIn, '1');
+    }
     try {
       const res = await fetch(`/api/customer?phone=${encodeURIComponent(clean)}`);
       const data = await res.json();
@@ -259,12 +311,15 @@
           otpVerified: Boolean(data.customer.otpVerified),
           votedPoll: Boolean(data.customer.votedPoll),
           lineBound: Boolean(data.customer.lineBound),
+          preferences: data.customer.preferences || { rice: '正常飯量', flavors: [] },
           lastOrder: data.customer.lastOrder || null,
+          orderHistory: Array.isArray(data.customer.orderHistory) ? data.customer.orderHistory : [],
           name: data.customer.name || state.customer.name
         };
         if (state.customer.name) {
           localStorage.setItem(STORAGE_KEYS.name, state.customer.name);
         }
+        syncDraftPrefsFromCustomer();
       }
       renderAll();
     } catch (_) {}
@@ -288,7 +343,7 @@
           showLinePushBanner(msg.payload.orderId, msg.payload.customerName);
         }
 
-        const phone = normalizePhone(state.customer.phone);
+        const phone = state.isLoggedIn ? normalizePhone(state.customer.phone) : '';
         const res = await fetch(`/api/bootstrap?phone=${encodeURIComponent(phone)}`);
         const data = await res.json();
         state.store = data.store;
@@ -296,7 +351,7 @@
         state.timeSlots = data.timeSlots;
         state.pollOptions = data.pollOptions;
         if (data.lineOa) state.lineOa = data.lineOa;
-        if (data.customer) {
+        if (state.isLoggedIn && data.customer) {
           state.customer = { ...state.customer, ...data.customer };
         }
         if (state.activeOrder) {
@@ -313,15 +368,22 @@
     const earliest = getEarliestSlot(Math.max(1, getCartTotalBentos()));
     document.getElementById('header-earliest-time').textContent = `${earliest.short} 取餐`;
 
-    const pts = state.customer.points || 0;
     const loyaltyBtn = document.getElementById('btn-open-loyalty');
     const loyaltyLbl = document.getElementById('header-loyalty-label');
-    if (pts >= 10) {
-      loyaltyBtn.classList.add('has-reward');
-      loyaltyLbl.textContent = `🎁 可換免費排骨 (${pts}點)`;
-    } else {
+
+    if (!state.isLoggedIn) {
       loyaltyBtn.classList.remove('has-reward');
-      loyaltyLbl.textContent = `🎁 集點 ${pts}/10`;
+      loyaltyLbl.textContent = '👤 會員登入';
+    } else {
+      const pts = state.customer.points || 0;
+      const shortName = (state.customer.name || '會員').slice(0, 4);
+      if (pts >= 10) {
+        loyaltyBtn.classList.add('has-reward');
+        loyaltyLbl.textContent = `🎁 ${shortName} · 換排骨`;
+      } else {
+        loyaltyBtn.classList.remove('has-reward');
+        loyaltyLbl.textContent = `👤 ${shortName} · ${pts}點`;
+      }
     }
 
     const vegNote = document.getElementById('daily-veg-note');
@@ -329,7 +391,6 @@
       vegNote.textContent = `今日現炒配菜：${state.store.dailySideDishes}（每日更換，統一搭配出餐更迅速）`;
     }
 
-    // Active Order Banner
     const banner = document.getElementById('active-order-banner');
     if (state.activeOrder && state.activeOrder.status !== 'completed') {
       banner.classList.remove('hidden');
@@ -358,6 +419,25 @@
   }
 
   function renderLoyaltyAndReorder() {
+    const strip = document.getElementById('loyalty-strip');
+    const reorderRow = document.getElementById('quick-reorder-row');
+
+    if (!state.isLoggedIn) {
+      strip.innerHTML = `
+        <div class="loyalty-info">
+          <div class="loyalty-icon">🎁</div>
+          <div>
+            <div class="loyalty-title">熟客買 10 送 1・記憶您的飲食偏好</div>
+            <div class="loyalty-sub">免註冊也能直接點餐；登入可自動套用常吃飯量口味並累積免費排骨便當</div>
+          </div>
+        </div>
+        <button type="button" class="btn-soft-brand" id="btn-strip-login">一鍵登入</button>
+      `;
+      document.getElementById('btn-strip-login').onclick = openLoyaltyModal;
+      reorderRow.classList.add('hidden');
+      return;
+    }
+
     const pts = state.customer.points || 0;
     const maxRewards = Math.floor(pts / 10);
     const canRedeem = maxRewards > getCartRewardCount();
@@ -368,12 +448,19 @@
       dots += `<span class="stamp-dot ${i <= filledCount ? 'filled' : ''}"></span>`;
     }
 
-    const strip = document.getElementById('loyalty-strip');
+    const pref = state.customer.preferences;
+    const prefSummary = pref
+      ? [pref.rice !== '正常飯量' ? pref.rice : '', ...(pref.flavors || [])].filter(Boolean).join('・')
+      : '';
+
     strip.innerHTML = `
       <div class="loyalty-info">
         <div class="loyalty-icon">${pts >= 10 ? '🎁' : `${pts}`}</div>
         <div>
-          <div class="loyalty-title">熟客買 10 送 1・${state.customer.name || '貴賓'}</div>
+          <div class="loyalty-title">
+            ${state.customer.name || '會員'} · 買 10 送 1
+            ${prefSummary ? `<span style="font-size:0.74rem;font-weight:600;color:var(--brand);margin-left:6px;">(${prefSummary})</span>` : ''}
+          </div>
           <div class="loyalty-sub">
             ${pts >= 10
               ? '已集滿 10 點！可免費兌換「招牌黃金滷排骨木盒」一份'
@@ -388,12 +475,9 @@
     `;
 
     const btnRedeem = document.getElementById('btn-strip-redeem');
-    if (btnRedeem) {
-      btnRedeem.onclick = redeemRewardPorkChop;
-    }
+    if (btnRedeem) btnRedeem.onclick = redeemRewardPorkChop;
 
     // Returning customer 1-tap reorder
-    const reorderRow = document.getElementById('quick-reorder-row');
     const last = state.customer.lastOrder;
     const matchedItem = last ? state.menu.find(m => m.id === last.menuId && !m.soldOut) : null;
     if (matchedItem) {
@@ -528,10 +612,16 @@
     document.getElementById('cart-total-text').textContent = `NT$ ${getCartTotalAmount()} ➔`;
   }
 
-  // ==================== CUSTOMIZE BOTTOM SHEET ====================
+  // ==================== CUSTOMIZE BOTTOM SHEET (AUTO-APPLIES MEMBER PREFS!) ====================
   function openCustomizeSheet(menuId) {
     const dish = state.menu.find(m => m.id === menuId);
     if (!dish || dish.soldOut) return;
+
+    const pref = state.isLoggedIn && state.customer.preferences
+      ? state.customer.preferences
+      : { rice: '正常飯量', flavors: [] };
+
+    const hasCustomPref = pref.rice !== '正常飯量' || (pref.flavors && pref.flavors.length > 0);
 
     state.customizing = {
       menuId: dish.id,
@@ -539,10 +629,11 @@
       image: dish.image,
       desc: dish.desc,
       basePrice: dish.price,
-      rice: '正常飯量',
-      flavors: [],
+      rice: pref.rice || '正常飯量',
+      flavors: Array.isArray(pref.flavors) ? [...pref.flavors] : [],
       addons: [],
-      qty: 1
+      qty: 1,
+      appliedPrefHint: hasCustomPref
     };
     renderCustomizeSheet();
     document.getElementById('modal-customize').classList.remove('hidden');
@@ -566,7 +657,9 @@
           <img src="${c.image}" alt="${c.name}" style="width:64px;height:64px;border-radius:12px;object-fit:cover;" />
           <div>
             <h3 style="font-size:1.1rem;font-weight:700;">${c.name}</h3>
-            <p style="font-size:0.8rem;color:var(--text-secondary);margin-top:2px;">單手點選即可，每日搭配四樣現炒配菜</p>
+            <p style="font-size:0.8rem;color:${c.appliedPrefHint ? 'var(--brand)' : 'var(--text-secondary)'};margin-top:2px;font-weight:${c.appliedPrefHint ? '600' : '400'};">
+              ${c.appliedPrefHint ? '✨ 已自動套用您的會員飲食偏好（可隨時微調）' : '單手點選即可，每日搭配四樣現炒配菜'}
+            </p>
           </div>
         </div>
         <button type="button" class="btn-close-circle" id="btn-close-cust">✕</button>
@@ -684,11 +777,12 @@
       showToast('免費兌換的排骨木盒已在購物袋內囉');
       return;
     }
+    const pref = state.isLoggedIn && state.customer.preferences ? state.customer.preferences : { rice: '正常飯量', flavors: [] };
     addItemToCart({
       menuId: rewardDish.id,
       name: `${rewardDish.name}（10點免費換）`,
-      rice: '正常飯量',
-      flavors: [],
+      rice: pref.rice || '正常飯量',
+      flavors: [...(pref.flavors || [])],
       addons: [],
       unitPrice: 0,
       qty: 1,
@@ -721,8 +815,8 @@
     const totalAmount = getCartTotalAmount();
     const forceLinePay = totalBentos >= 3 || totalAmount >= 350;
     const isLinePay = state.checkout.payMethod === 'linepay';
-    const pts = state.customer.points || 0;
-    const canRedeemInBag = Math.floor(pts / 10) > getCartRewardCount();
+    const pts = state.isLoggedIn ? (state.customer.points || 0) : 0;
+    const canRedeemInBag = state.isLoggedIn && Math.floor(pts / 10) > getCartRewardCount();
 
     const panel = document.getElementById('checkout-panel');
     panel.innerHTML = `
@@ -734,7 +828,6 @@
         <button type="button" class="btn-close-circle" id="btn-close-checkout">✕</button>
       </div>
 
-      <!-- Bag Items -->
       <div style="display:flex;flex-direction:column;gap:8px;max-height:190px;overflow-y:auto;">
         ${state.cart.map(it => {
           const specs = [it.rice, ...it.flavors, ...it.addons.map(a => '+' + a)].join(' · ');
@@ -760,16 +853,14 @@
         </div>
       ` : ''}
 
-      <!-- Customer Info -->
       <div class="option-section">
-        <div class="option-label">1. 取餐稱呼與手機 <span>自動綁定熟客集點</span></div>
+        <div class="option-label">1. 取餐稱呼與手機 <span>自動歸戶熟客點數與偏好</span></div>
         <div class="field-row">
-          <input id="chk-name" class="input-clean" type="text" placeholder="稱呼 (如 陳同學)" value="${state.customer.name || ''}" />
-          <input id="chk-phone" class="input-clean" type="tel" placeholder="手機號碼 (如 0912558829)" value="${state.customer.phone || ''}" />
+          <input id="chk-name" class="input-clean" type="text" placeholder="稱呼 (如 陳同學)" value="${state.isLoggedIn ? (state.customer.name || '') : ''}" />
+          <input id="chk-phone" class="input-clean" type="tel" placeholder="手機號碼 (如 0912558829)" value="${state.isLoggedIn ? (state.customer.phone || '') : ''}" />
         </div>
       </div>
 
-      <!-- Pickup Slot -->
       <div class="option-section">
         <div class="option-label">2. 選擇取餐時段 <span>每10分鐘自動控單不排隊</span></div>
         <div class="choice-grid two-col">
@@ -786,7 +877,6 @@
         </div>
       </div>
 
-      <!-- Payment Method -->
       <div class="option-section">
         <div class="option-label">3. 選擇付款方式 <span>${paidBentos > 0 ? `完成可得 +${paidBentos} 點` : '點數兌換單'}</span></div>
         ${forceLinePay ? `
@@ -816,7 +906,7 @@
 
         ${!isLinePay && totalAmount > 0 && !state.customer.otpVerified ? `
           <div style="margin-top:10px;padding:12px 14px;border-radius:var(--radius-md);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
-            <div style="font-size:0.8rem;font-weight:600;">📱 新客首次到店付款簡訊驗證（驗過一次永久記住）</div>
+            <div style="font-size:0.8rem;font-weight:600;">📱 新客首次到店付款簡訊驗證（驗過一次自動升級會員免重驗）</div>
             <div style="display:flex;gap:8px;">
               <input id="otp-code-input" class="input-clean" style="flex:1;padding:8px 12px;" type="text" placeholder="驗證碼 (測試碼 8888)" value="${state.checkout.otpCode}" />
               <button type="button" id="btn-send-otp" class="btn-soft-brand">${state.checkout.otpSent ? '重發驗證碼' : '取得驗證碼'}</button>
@@ -826,7 +916,6 @@
         ` : ''}
       </div>
 
-      <!-- Submit CTA -->
       <div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--border-soft);">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;">
           <span style="font-size:0.86rem;color:var(--text-secondary);">共 ${totalBentos} 份餐點</span>
@@ -870,7 +959,7 @@
       localStorage.setItem(STORAGE_KEYS.name, nameInput.value);
     };
     phoneInput.onchange = async () => {
-      await lookupCustomerByPhone(phoneInput.value);
+      await lookupCustomerByPhone(phoneInput.value, true);
       renderCheckoutSheet();
     };
 
@@ -924,8 +1013,10 @@
         });
         const data = await res.json();
         if (!res.ok) return showToast(data.error || '驗證失敗');
-        state.customer.otpVerified = true;
-        showToast('✅ 手機號碼驗證成功！');
+        if (data.customer) state.customer = { ...state.customer, ...data.customer };
+        state.isLoggedIn = true;
+        localStorage.setItem(STORAGE_KEYS.loggedIn, '1');
+        showToast('✅ 手機驗證完成並已自動登入會員！');
         renderCheckoutSheet();
       };
     }
@@ -936,15 +1027,19 @@
   async function submitOrderNow() {
     const nameEl = document.getElementById('chk-name');
     const phoneEl = document.getElementById('chk-phone');
-    if (nameEl) state.customer.name = nameEl.value.trim();
-    if (phoneEl) state.customer.phone = normalizePhone(phoneEl.value);
+    const enteredName = nameEl ? nameEl.value.trim() : state.customer.name;
+    const enteredPhone = normalizePhone(phoneEl ? phoneEl.value : state.customer.phone);
 
-    if (state.customer.phone.length < 9) {
+    if (enteredPhone.length < 9) {
       showToast('請輸入正確的 10 碼手機號碼');
       return;
     }
 
-    localStorage.setItem(STORAGE_KEYS.name, state.customer.name || '貴賓');
+    state.customer.name = enteredName || '貴賓';
+    state.customer.phone = enteredPhone;
+    state.isLoggedIn = true;
+    localStorage.setItem(STORAGE_KEYS.loggedIn, '1');
+    localStorage.setItem(STORAGE_KEYS.name, state.customer.name);
     localStorage.setItem(STORAGE_KEYS.phone, state.customer.phone);
 
     state.checkout.submitting = true;
@@ -955,7 +1050,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          customerName: state.customer.name || '貴賓',
+          customerName: state.customer.name,
           phone: state.customer.phone,
           slot: state.checkout.slot,
           payMethod: state.checkout.payMethod,
@@ -971,23 +1066,24 @@
         return showToast(data.error || '下單失敗，請檢查欄位');
       }
 
-      // Redirect to LINE Pay authorization if paymentRequired
       if (data.paymentRequired && data.paymentUrl) {
         state.cart = [];
         window.location.href = data.paymentUrl;
         return;
       }
 
-      // Otherwise order is immediately placed (Cash or 0-TWD reward)
       state.cart = [];
       state.activeOrder = data.order;
-      if (data.customer) state.customer = { ...state.customer, ...data.customer };
+      if (data.customer) {
+        state.customer = { ...state.customer, ...data.customer };
+        syncDraftPrefsFromCustomer();
+      }
       localStorage.setItem(STORAGE_KEYS.activeOrder, data.order.id);
       closeCheckoutSheet();
       state.activeView = 'tracking';
       showToast(`🎉 預訂成功！取餐單號 #${data.order.id}`);
       renderAll();
-    } catch (err) {
+    } catch (_) {
       state.checkout.submitting = false;
       renderCheckoutSheet();
       showToast('網路連線異常，請稍後再試');
@@ -1053,14 +1149,12 @@
         </div>
       </div>
 
-      <!-- Alley Photo Guide Card -->
       <div class="info-card">
         <h3 style="font-size:1.02rem;font-weight:700;">📍 巷口怎麼走進來？</h3>
         <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">認明復興南路轉角 7-ELEVEN 旁巷子轉入，右手邊暖光木盒店面即達</p>
         <img src="./images/alley_guide.jpg" alt="巷口轉角指引實景照" class="alley-photo" />
       </div>
 
-      <!-- Side Dish Wish Micro-Survey -->
       <div class="info-card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <h3 style="font-size:1.02rem;font-weight:700;">🗳️ 明日配菜許願池</h3>
@@ -1138,72 +1232,329 @@
     };
   }
 
-  // ==================== LOYALTY MODAL ====================
+  // ==================== MEMBER CENTER & LOGIN MODAL ====================
   function openLoyaltyModal() {
-    const pts = state.customer.points || 0;
+    syncDraftPrefsFromCustomer();
+    renderLoyaltyModalContent();
+    document.getElementById('modal-loyalty').classList.remove('hidden');
+  }
+
+  function renderLoyaltyModalContent() {
     const panel = document.getElementById('loyalty-panel');
+
+    // VIEW 1: GUEST LOGIN SCREEN
+    if (!state.isLoggedIn) {
+      panel.innerHTML = `
+        <div class="sheet-header">
+          <div>
+            <h3 style="font-size:1.15rem;font-weight:700;">👤 會員快速登入</h3>
+            <p style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px;">自動記憶您的飯量口味偏好・累積買 10 送 1 點數</p>
+          </div>
+          <button type="button" class="btn-close-circle" id="btn-close-loyalty">✕</button>
+        </div>
+
+        <button type="button" id="btn-line-quick-login" class="btn-linepay-full" style="display:flex;align-items:center;justify-content:center;gap:8px;">
+          <span>💬 使用 LINE 帳號一鍵登入</span>
+        </button>
+
+        <div style="text-align:center;font-size:0.78rem;color:var(--text-muted);margin:14px 0;">或使用手機號碼驗證登入</div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="field-row">
+            <input id="login-name-input" class="input-clean" type="text" placeholder="您的稱呼" value="${state.loginForm.name}" />
+            <input id="login-phone-input" class="input-clean" type="tel" placeholder="手機號碼 (如 0912558829)" value="${state.loginForm.phone}" />
+          </div>
+          <div style="display:flex;gap:8px;">
+            <input id="login-otp-input" class="input-clean" style="flex:1;" type="text" placeholder="驗證碼 (測試碼 8888)" value="${state.loginForm.otpCode}" />
+            <button type="button" id="btn-login-send-otp" class="btn-soft-brand" style="padding:0 14px;">
+              ${state.loginForm.otpSent ? '重發驗證碼' : '取得驗證碼'}
+            </button>
+          </div>
+          <button type="button" id="btn-login-verify" class="btn-primary-full">驗證並登入會員</button>
+        </div>
+
+        <div class="option-section">
+          <div class="option-label">快速預覽測試會員 <span>一鍵切換不同偏好與熟客資料</span></div>
+          <div class="choice-grid">
+            <button type="button" class="choice-btn" data-demo-phone="0912558829" data-demo-name="陳同學">
+              陳同學 (8點)
+              <span class="choice-sub">愛加飯・加辣</span>
+            </button>
+            <button type="button" class="choice-btn" data-demo-phone="0933701520" data-demo-name="林小姐">
+              林小姐 (10點)
+              <span class="choice-sub">愛飯少・少滷汁</span>
+            </button>
+            <button type="button" class="choice-btn" data-demo-phone="0955204688" data-demo-name="吳先生">
+              吳先生 (6點)
+              <span class="choice-sub">排骨控・分裝</span>
+            </button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('btn-close-loyalty').onclick = () => {
+        document.getElementById('modal-loyalty').classList.add('hidden');
+      };
+
+      document.getElementById('btn-line-quick-login').onclick = async () => {
+        const pInput = normalizePhone(document.getElementById('login-phone-input').value) || '0912558829';
+        const nInput = document.getElementById('login-name-input').value.trim() || '陳同學';
+        await lookupCustomerByPhone(pInput, true);
+        await bindLineAccount('', nInput, pInput);
+        document.getElementById('modal-loyalty').classList.add('hidden');
+      };
+
+      document.getElementById('btn-login-send-otp').onclick = async () => {
+        state.loginForm.name = document.getElementById('login-name-input').value.trim();
+        state.loginForm.phone = normalizePhone(document.getElementById('login-phone-input').value);
+        const res = await fetch('/api/otp/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: state.loginForm.phone })
+        });
+        const data = await res.json();
+        if (!res.ok) return showToast(data.error || '請輸入有效手機號碼');
+        state.loginForm.otpSent = true;
+        state.loginForm.otpCode = data.demoCode || '8888';
+        showToast(data.message);
+        renderLoyaltyModalContent();
+      };
+
+      document.getElementById('btn-login-verify').onclick = async () => {
+        const name = document.getElementById('login-name-input').value.trim() || '會員';
+        const phone = normalizePhone(document.getElementById('login-phone-input').value);
+        const code = document.getElementById('login-otp-input').value.trim();
+        const res = await fetch('/api/otp/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, name, code })
+        });
+        const data = await res.json();
+        if (!res.ok) return showToast(data.error || '驗證碼錯誤');
+        await lookupCustomerByPhone(phone, true);
+        document.getElementById('modal-loyalty').classList.add('hidden');
+        showToast(`🎉 歡迎回來，${state.customer.name}！`);
+      };
+
+      bindDemoSwitchButtons(panel);
+      return;
+    }
+
+    // VIEW 2: LOGGED-IN MEMBER CENTER
+    const pts = state.customer.points || 0;
+    const history = Array.isArray(state.customer.orderHistory) ? state.customer.orderHistory : [];
+    const topDish = getPersonalTopDish();
+
     panel.innerHTML = `
       <div class="sheet-header">
         <div>
-          <h3 style="font-size:1.15rem;font-weight:700;">🎁 熟客買 10 送 1 集點卡</h3>
-          <p style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px;">免下載 App・輸入手機號碼自動累計便當數</p>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h3 style="font-size:1.15rem;font-weight:700;">👤 ${state.customer.name || '會員'}</h3>
+            <span style="font-size:0.8rem;color:var(--text-secondary);">${state.customer.phone}</span>
+            ${state.customer.lineBound
+              ? `<span class="pay-tag paid" style="padding:2px 8px;font-size:0.72rem;">💬 LINE已連結</span>`
+              : `<button type="button" id="btn-member-bind-line" class="dish-badge highlight" style="margin:0;cursor:pointer;">+ 綁定LINE送1點</button>`
+            }
+          </div>
+          <p style="font-size:0.8rem;color:var(--text-secondary);margin-top:3px;">
+            目前累積 <strong style="color:var(--brand);">${pts} / 10 點</strong>
+            ${topDish ? ` · ❤️ 最常點：${topDish.name} (${topDish.count}份)` : ''}
+          </p>
         </div>
-        <button type="button" class="btn-close-circle" id="btn-close-loyalty">✕</button>
-      </div>
-
-      <div style="padding:18px;border-radius:var(--radius-lg);background:var(--bg-subtle);text-align:center;">
-        <div style="font-size:0.84rem;color:var(--text-secondary);">目前累積點數</div>
-        <div style="font-size:2.2rem;font-weight:800;color:var(--brand);line-height:1.2;margin-top:4px;">${pts} <span style="font-size:1rem;color:var(--text-secondary);">/ 10 點</span></div>
-        <div style="font-size:0.82rem;color:var(--text-main);margin-top:6px;">
-          每購買 1 個便當累積 1 點，集滿 10 點免費送「招牌黃金滷排骨木盒」1 份！
-        </div>
-      </div>
-
-      <div class="option-section">
-        <div class="option-label">查詢／切換手機門號</div>
-        <div style="display:flex;gap:8px;">
-          <input id="loyalty-phone-input" class="input-clean" type="tel" value="${state.customer.phone || ''}" placeholder="輸入手機號碼查詢點數" />
-          <button type="button" id="btn-lookup-phone" class="btn-redeem" style="flex-shrink:0;padding:0 18px;border-radius:var(--radius-md);">查詢</button>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" id="btn-member-logout" class="pill-action" style="padding:6px 11px;font-size:0.76rem;">登出</button>
+          <button type="button" class="btn-close-circle" id="btn-close-loyalty">✕</button>
         </div>
       </div>
 
-      <div class="option-section">
-        <div class="option-label">快速體驗測試身分 <span>方便預覽不同集點狀態</span></div>
-        <div class="choice-grid">
-          <button type="button" class="choice-btn" data-demo-phone="0912558829" data-demo-name="陳同學">
-            大學生熟客
-            <span class="choice-sub">已集 8/10 點</span>
-          </button>
-          <button type="button" class="choice-btn" data-demo-phone="0933701520" data-demo-name="林小姐">
-            集滿10點VIP
-            <span class="choice-sub">可免費換排骨</span>
-          </button>
-          <button type="button" class="choice-btn" data-demo-phone="0928168392" data-demo-name="王先生">
-            巷口過路新客
-            <span class="choice-sub">0 點・首次驗證</span>
-          </button>
-        </div>
+      <!-- 2 Clean Sub-Tabs -->
+      <div class="drawer-subtabs">
+        <button type="button" class="drawer-subtab ${state.memberDrawerTab === 'prefs' ? 'active' : ''}" id="subtab-btn-prefs">
+          ⚙️ 飲食偏好與集點
+        </button>
+        <button type="button" class="drawer-subtab ${state.memberDrawerTab === 'history' ? 'active' : ''}" id="subtab-btn-history">
+          🧾 歷史訂單 (${history.length})
+        </button>
       </div>
+
+      ${state.memberDrawerTab === 'prefs' ? `
+        <div>
+          <div class="option-section" style="margin-top:8px;">
+            <div class="option-label">預設飯量習慣 <span>選購便當時自動幫您預選</span></div>
+            <div class="choice-grid">
+              ${RICE_CHOICES.map(r => `
+                <button type="button" class="choice-btn ${state.draftPrefs.rice === r.id ? 'active' : ''}" data-pref-rice="${r.id}">
+                  ${r.label}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="option-section">
+            <div class="option-label">預設口味微調 <span>可複選</span></div>
+            <div class="choice-grid">
+              ${FLAVOR_CHOICES.map(f => `
+                <button type="button" class="choice-btn ${state.draftPrefs.flavors.includes(f) ? 'active' : ''}" data-pref-flavor="${f}">
+                  ${state.draftPrefs.flavors.includes(f) ? '✓ ' : ''}${f}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <button type="button" id="btn-save-prefs" class="btn-primary-full" style="margin-top:16px;">
+            儲存我的飲食偏好
+          </button>
+
+          <div class="option-section">
+            <div class="option-label">快速切換預覽身分 <span>測試不同會員偏好與點數</span></div>
+            <div class="choice-grid">
+              <button type="button" class="choice-btn" data-demo-phone="0912558829" data-demo-name="陳同學">
+                陳同學 (8點)
+                <span class="choice-sub">加飯・加辣</span>
+              </button>
+              <button type="button" class="choice-btn" data-demo-phone="0933701520" data-demo-name="林小姐">
+                林小姐 (10點)
+                <span class="choice-sub">飯少・少滷汁</span>
+              </button>
+              <button type="button" class="choice-btn" data-demo-phone="0955204688" data-demo-name="吳先生">
+                吳先生 (6點)
+                <span class="choice-sub">排骨控・分裝</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ` : `
+        <div style="display:flex;flex-direction:column;gap:10px;max-height:340px;overflow-y:auto;">
+          ${history.length === 0 ? `
+            <div style="text-align:center;padding:30px 16px;color:var(--text-secondary);font-size:0.88rem;">
+              目前尚無歷史訂單紀錄，下單後將自動歸檔於此！
+            </div>
+          ` : history.map((ord, idx) => `
+            <div style="padding:13px 14px;border-radius:var(--radius-md);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;">
+                <span style="font-weight:800;">#${ord.id} · ${formatShortDate(ord.createdAt)}</span>
+                <span style="font-weight:700;color:var(--brand);">NT$ ${ord.total}（${ord.payLabel}）</span>
+              </div>
+              <div style="font-size:0.82rem;color:var(--text-secondary);">
+                ${(ord.items || []).map(it => `${it.name} ×${it.qty} (${[it.rice, ...(it.flavors || [])].join('·')})`).join('、')}
+              </div>
+              <div style="display:flex;justify-content:flex-end;">
+                <button type="button" class="btn-soft-brand" data-reorder-idx="${idx}">+ 整單再訂一次</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `}
     `;
 
-    document.getElementById('modal-loyalty').classList.remove('hidden');
     document.getElementById('btn-close-loyalty').onclick = () => {
       document.getElementById('modal-loyalty').classList.add('hidden');
     };
-    document.getElementById('btn-lookup-phone').onclick = async () => {
-      const val = document.getElementById('loyalty-phone-input').value;
-      await lookupCustomerByPhone(val);
-      document.getElementById('modal-loyalty').classList.add('hidden');
-      showToast(`已載入門號點數：目前 ${state.customer.points} 點`);
+
+    document.getElementById('btn-member-logout').onclick = () => {
+      state.isLoggedIn = false;
+      localStorage.setItem(STORAGE_KEYS.loggedIn, '0');
+      renderAll();
+      renderLoyaltyModalContent();
+      showToast('已登出會員（仍可直接以訪客點餐）');
     };
+
+    const btnBind = document.getElementById('btn-member-bind-line');
+    if (btnBind) {
+      btnBind.onclick = async () => {
+        await bindLineAccount('', state.customer.name);
+        renderLoyaltyModalContent();
+      };
+    }
+
+    document.getElementById('subtab-btn-prefs').onclick = () => {
+      state.memberDrawerTab = 'prefs';
+      renderLoyaltyModalContent();
+    };
+    document.getElementById('subtab-btn-history').onclick = () => {
+      state.memberDrawerTab = 'history';
+      renderLoyaltyModalContent();
+    };
+
+    panel.querySelectorAll('[data-pref-rice]').forEach(btn => {
+      btn.onclick = () => {
+        state.draftPrefs.rice = btn.dataset.prefRice;
+        renderLoyaltyModalContent();
+      };
+    });
+
+    panel.querySelectorAll('[data-pref-flavor]').forEach(btn => {
+      btn.onclick = () => {
+        const f = btn.dataset.prefFlavor;
+        const i = state.draftPrefs.flavors.indexOf(f);
+        if (i >= 0) state.draftPrefs.flavors.splice(i, 1);
+        else state.draftPrefs.flavors.push(f);
+        renderLoyaltyModalContent();
+      };
+    });
+
+    const savePrefsBtn = document.getElementById('btn-save-prefs');
+    if (savePrefsBtn) {
+      savePrefsBtn.onclick = async () => {
+        const res = await fetch('/api/customer/preferences', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            phone: state.customer.phone,
+            name: state.customer.name,
+            rice: state.draftPrefs.rice,
+            flavors: state.draftPrefs.flavors
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) return showToast(data.error || '儲存失敗');
+        if (data.customer) state.customer = { ...state.customer, ...data.customer };
+        document.getElementById('modal-loyalty').classList.add('hidden');
+        showToast('✨ 已儲存您的飲食偏好！點選任何便當時將自動套用');
+        renderAll();
+      };
+    }
+
+    panel.querySelectorAll('[data-reorder-idx]').forEach(btn => {
+      btn.onclick = () => {
+        const ord = history[Number(btn.dataset.reorderIdx)];
+        if (!ord) return;
+        let added = 0;
+        (ord.items || []).forEach(it => {
+          const m = state.menu.find(x => x.id === it.menuId && !x.soldOut);
+          if (m) {
+            const addonSum = ADDON_CHOICES.filter(a => (it.addons || []).includes(a.name)).reduce((s, a) => s + a.price, 0);
+            addItemToCart({
+              menuId: m.id,
+              name: m.name,
+              rice: it.rice || '正常飯量',
+              flavors: [...(it.flavors || [])],
+              addons: [...(it.addons || [])],
+              unitPrice: m.price + addonSum,
+              qty: Number(it.qty) || 1,
+              isReward: false
+            });
+            added += 1;
+          }
+        });
+        document.getElementById('modal-loyalty').classList.add('hidden');
+        if (added > 0) showToast(`🧾 已將歷史訂單 #${ord.id} 餐點加入購物袋！`);
+        else showToast('該筆訂單的主餐今日剛好已售完');
+      };
+    });
+
+    bindDemoSwitchButtons(panel);
+  }
+
+  function bindDemoSwitchButtons(panel) {
     panel.querySelectorAll('[data-demo-phone]').forEach(btn => {
       btn.onclick = async () => {
         state.customer.name = btn.dataset.demoName;
         localStorage.setItem(STORAGE_KEYS.name, state.customer.name);
         state.cart = [];
-        await lookupCustomerByPhone(btn.dataset.demoPhone);
+        await lookupCustomerByPhone(btn.dataset.demoPhone, true);
         document.getElementById('modal-loyalty').classList.add('hidden');
-        showToast(`已切換為：${state.customer.name}（${state.customer.points}/10 點）`);
+        showToast(`已切換會員：${state.customer.name}（${state.customer.points}/10 點）`);
       };
     });
   }
@@ -1217,7 +1568,6 @@
     renderTrackingView();
   }
 
-  // ==================== GLOBAL EVENT BINDINGS ====================
   function bindStaticEvents() {
     document.getElementById('btn-open-alley').onclick = () => {
       document.getElementById('modal-alley').classList.remove('hidden');
@@ -1262,7 +1612,6 @@
       renderMenuGrid();
     };
 
-    // Close modals when clicking backdrop
     ['modal-customize', 'modal-checkout', 'modal-alley', 'modal-loyalty'].forEach(id => {
       const el = document.getElementById(id);
       el.addEventListener('click', (e) => {

@@ -1,12 +1,11 @@
 /**
  * Hybrid Cloud / Static Mode Adapter (GitHub Pages + Node.js Seamless Dual-Mode)
- * When hosted on GitHub Pages (or static hosting without Node backend), intercepts /api/*
- * and EventSource('/api/events') using persistent localStorage + BroadcastChannel sync
- * so Customer Ordering & Store Kitchen KDS work 100% live across browser tabs!
+ * Supports Member Login, Saved Dietary Preferences, Order History Reordering,
+ * and Live Member CRM & Purchase Preference Analytics across browser tabs!
  */
 (() => {
-  const DB_KEY = 'hiyori_shared_db_v2';
-  const CHANNEL_NAME = 'hiyori_realtime_bus_v2';
+  const DB_KEY = 'hiyori_shared_db_v3';
+  const CHANNEL_NAME = 'hiyori_realtime_bus_v3';
   const isStaticHost =
     window.location.hostname.endsWith('github.io') ||
     window.location.protocol === 'file:';
@@ -43,8 +42,13 @@
     }
   });
 
+  function daysAgoIso(days) {
+    return new Date(Date.now() - days * 86400000).toISOString();
+  }
+
   function createSeedDb() {
     return {
+      schemaVersion: 3,
       storeId: 'hiyori-alley-01',
       store: {
         name: '日和木盒便當',
@@ -137,31 +141,203 @@
           points: 8,
           otpVerified: true,
           votedPoll: false,
-          lineBound: false,
-          lineUserId: '',
+          lineBound: true,
+          lineUserId: 'SIM-STU-CHEN',
+          preferences: { rice: '免費加飯', flavors: ['加辣菜脯'] },
           lastOrder: {
             menuId: 'crispy-chicken',
             name: '脆皮椒鹽大雞腿木盒',
             rice: '免費加飯',
             flavors: ['加辣菜脯'],
             addons: []
-          }
+          },
+          orderHistory: [
+            {
+              id: 'A14',
+              createdAt: daysAgoIso(1),
+              total: 275,
+              payLabel: 'LINE Pay 已付',
+              items: [
+                { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 145, rice: '免費加飯', flavors: ['加辣菜脯'], addons: ['香Q滷蛋'] },
+                { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] }
+              ]
+            },
+            {
+              id: 'A09',
+              createdAt: daysAgoIso(4),
+              total: 240,
+              payLabel: 'LINE Pay 已付',
+              items: [
+                { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
+                { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 110, rice: '免費加飯', flavors: [], addons: [] }
+              ]
+            },
+            {
+              id: 'A03',
+              createdAt: daysAgoIso(8),
+              total: 250,
+              payLabel: '到店已收款',
+              items: [
+                { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 150, rice: '免費加飯', flavors: ['加辣菜脯'], addons: ['古早味紅茶'] },
+                { menuId: 'braised-thigh', name: '醬燒去骨雞腿排木盒', qty: 1, unitPrice: 100, rice: '免費加飯', flavors: [], addons: [] }
+              ]
+            }
+          ]
         },
         '0933701520': {
           phone: '0933701520',
           name: '林小姐',
           points: 10,
           otpVerified: true,
-          votedPoll: false,
+          votedPoll: true,
           lineBound: true,
           lineUserId: 'SIM-VIP-LIN',
+          preferences: { rice: '飯少', flavors: ['不要滷汁'] },
           lastOrder: {
             menuId: 'grilled-mackerel',
             name: '挪威鹽烤鯖魚木盒',
             rice: '飯少',
             flavors: ['不要滷汁'],
             addons: []
-          }
+          },
+          orderHistory: [
+            {
+              id: 'A15',
+              createdAt: daysAgoIso(2),
+              total: 245,
+              payLabel: 'LINE Pay 已付',
+              items: [
+                { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 125, rice: '飯少', flavors: ['不要滷汁'], addons: [] },
+                { menuId: 'sousvide-chicken', name: '舒肥香草嫩雞胸木盒', qty: 1, unitPrice: 120, rice: '飯少', flavors: ['不要滷汁'], addons: [] }
+              ]
+            },
+            {
+              id: 'A10',
+              createdAt: daysAgoIso(5),
+              total: 275,
+              payLabel: 'LINE Pay 已付',
+              items: [
+                { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 150, rice: '飯少', flavors: ['不要滷汁'], addons: ['主廚例湯'] },
+                { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 125, rice: '飯少', flavors: ['不要滷汁'], addons: [] }
+              ]
+            },
+            {
+              id: 'A04',
+              createdAt: daysAgoIso(9),
+              total: 235,
+              payLabel: 'LINE Pay 已付',
+              items: [
+                { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 125, rice: '飯少', flavors: ['不要滷汁'], addons: [] },
+                { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: [], addons: [] }
+              ]
+            }
+          ]
+        },
+        '0955204688': {
+          phone: '0955204688',
+          name: '吳先生',
+          points: 6,
+          otpVerified: true,
+          votedPoll: false,
+          lineBound: true,
+          lineUserId: 'SIM-WORK-WU',
+          nudgedAt: null,
+          preferences: { rice: '正常飯量', flavors: ['加辣菜脯', '主菜分裝'] },
+          lastOrder: {
+            menuId: 'pork-chop',
+            name: '招牌黃金滷排骨木盒',
+            rice: '正常飯量',
+            flavors: ['加辣菜脯'],
+            addons: ['香Q滷蛋']
+          },
+          orderHistory: [
+            {
+              id: 'A02',
+              createdAt: daysAgoIso(18),
+              total: 250,
+              payLabel: 'LINE Pay 已付',
+              items: [
+                { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 2, unitPrice: 125, rice: '正常飯量', flavors: ['加辣菜脯'], addons: ['香Q滷蛋'] }
+              ]
+            },
+            {
+              id: 'A01',
+              createdAt: daysAgoIso(25),
+              total: 235,
+              payLabel: '到店已收款',
+              items: [
+                { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 120, rice: '正常飯量', flavors: ['主菜分裝'], addons: [] },
+                { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 1, unitPrice: 115, rice: '正常飯量', flavors: ['加辣菜脯'], addons: [] }
+              ]
+            }
+          ]
+        },
+        '0918302116': {
+          phone: '0918302116',
+          name: '許同學',
+          points: 7,
+          otpVerified: true,
+          votedPoll: true,
+          lineBound: true,
+          lineUserId: 'SIM-STU-HSU',
+          preferences: { rice: '免費加飯', flavors: [] },
+          lastOrder: {
+            menuId: 'pork-chop',
+            name: '招牌黃金滷排骨木盒',
+            rice: '免費加飯',
+            flavors: [],
+            addons: ['香Q滷蛋']
+          },
+          orderHistory: [
+            {
+              id: 'A18',
+              createdAt: new Date(Date.now() - 360000).toISOString(),
+              total: 240,
+              payLabel: 'LINE Pay 已付',
+              items: [
+                { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 125, rice: '免費加飯', flavors: [], addons: ['香Q滷蛋'] },
+                { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 1, unitPrice: 115, rice: '正常飯量', flavors: ['不要滷汁'], addons: [] }
+              ]
+            },
+            {
+              id: 'A11',
+              createdAt: daysAgoIso(3),
+              total: 230,
+              payLabel: 'LINE Pay 已付',
+              items: [
+                { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 2, unitPrice: 115, rice: '免費加飯', flavors: [], addons: [] }
+              ]
+            }
+          ]
+        },
+        '0922418409': {
+          phone: '0922418409',
+          name: '張先生',
+          points: 2,
+          otpVerified: true,
+          votedPoll: false,
+          lineBound: false,
+          lineUserId: '',
+          preferences: { rice: '正常飯量', flavors: [] },
+          lastOrder: {
+            menuId: 'crispy-chicken',
+            name: '脆皮椒鹽大雞腿木盒',
+            rice: '免費加飯',
+            flavors: ['加辣菜脯'],
+            addons: []
+          },
+          orderHistory: [
+            {
+              id: 'A19',
+              createdAt: new Date().toISOString(),
+              total: 230,
+              payLabel: '到店付款',
+              items: [
+                { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
+                { menuId: 'braised-thigh', name: '醬燒去骨雞腿排木盒', qty: 1, unitPrice: 100, rice: '正常飯量', flavors: [], addons: [] }
+              ]
+            }
+          ]
         }
       },
       pollOptions: [
@@ -222,17 +398,172 @@
           status: 'ready',
           items: [
             { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 125, rice: '免費加飯', flavors: [], addons: ['香Q滷蛋'], isReward: false },
-            { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 1, unitPrice: 115, rice: '正常飯量', flavors: ['不要滷汁'], addons: [], isReward: false }
+            { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 1, unitPrice: 115, rice: '正常飯量', flavors: ['不要滷汁'], addons: [] }
           ]
         }
       ]
     };
   }
 
+  function computeAnalytics(db) {
+    const dishCounts = {};
+    const dishRevenue = {};
+    db.menu.forEach(m => { dishCounts[m.id] = 0; dishRevenue[m.id] = 0; });
+
+    const riceCounts = { '免費加飯': 0, '正常飯量': 0, '飯少': 0 };
+    const flavorCounts = {
+      '加辣菜脯': 0,
+      '不要滷汁': 0,
+      '主菜分裝': 0,
+      '加購：香Q滷蛋': 0,
+      '加購：古早味紅茶': 0,
+      '加購：主廚例湯': 0
+    };
+
+    let totalOrdersCount = 0;
+    let totalBentosSold = 0;
+    let totalRevenue = 0;
+    let repeatMembers = 0;
+    let lineBoundCount = 0;
+    let dormantCount = 0;
+
+    const memberProfiles = [];
+    const allCusts = Object.values(db.customers || {});
+
+    for (const c of allCusts) {
+      if (c.lineBound) lineBoundCount += 1;
+      const history = Array.isArray(c.orderHistory) ? c.orderHistory : [];
+      const orderCount = history.length;
+      if (orderCount >= 2) repeatMembers += 1;
+
+      let memberSpent = 0;
+      let latestTs = 0;
+      const perMemberDish = {};
+      const perMemberHabits = {};
+
+      for (const ord of history) {
+        totalOrdersCount += 1;
+        memberSpent += Number(ord.total) || 0;
+        totalRevenue += Number(ord.total) || 0;
+        const t = new Date(ord.createdAt || 0).getTime();
+        if (t > latestTs) latestTs = t;
+
+        for (const it of (ord.items || [])) {
+          const q = Number(it.qty) || 1;
+          totalBentosSold += q;
+          if (it.menuId && dishCounts[it.menuId] !== undefined) {
+            dishCounts[it.menuId] += q;
+            dishRevenue[it.menuId] += (Number(it.unitPrice) || 0) * q;
+          }
+          perMemberDish[it.menuId] = (perMemberDish[it.menuId] || 0) + q;
+
+          const r = it.rice || '正常飯量';
+          if (riceCounts[r] !== undefined) riceCounts[r] += q;
+          if (r !== '正常飯量') perMemberHabits[r] = (perMemberHabits[r] || 0) + q;
+
+          for (const fl of (it.flavors || [])) {
+            if (flavorCounts[fl] !== undefined) flavorCounts[fl] += q;
+            perMemberHabits[fl] = (perMemberHabits[fl] || 0) + q;
+          }
+          for (const ad of (it.addons || [])) {
+            const key = `加購：${ad}`;
+            if (flavorCounts[key] !== undefined) flavorCounts[key] += q;
+            perMemberHabits[`常配${ad}`] = (perMemberHabits[`常配${ad}`] || 0) + q;
+          }
+        }
+      }
+
+      const daysSince = latestTs > 0 ? Math.max(0, Math.floor((Date.now() - latestTs) / 86400000)) : 0;
+      const isDormant = orderCount >= 2 && daysSince >= 14;
+      if (isDormant) dormantCount += 1;
+
+      let favMenuId = '', favCount = 0, memberBentoTotal = 0;
+      for (const [mId, cnt] of Object.entries(perMemberDish)) {
+        memberBentoTotal += cnt;
+        if (cnt > favCount) { favCount = cnt; favMenuId = mId; }
+      }
+      const favMenuObj = db.menu.find(m => m.id === favMenuId);
+      const favPct = memberBentoTotal > 0 ? Math.round((favCount / memberBentoTotal) * 100) : 0;
+
+      const habitSet = new Set();
+      if (c.preferences?.rice && c.preferences.rice !== '正常飯量') habitSet.add(c.preferences.rice);
+      (c.preferences?.flavors || []).forEach(f => habitSet.add(f));
+      Object.entries(perMemberHabits)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .forEach(([tag]) => habitSet.add(tag));
+
+      const phoneStr = String(c.phone || '');
+      const phoneMasked = phoneStr.length >= 10
+        ? `${phoneStr.slice(0, 4)}-***-${phoneStr.slice(-3)}`
+        : phoneStr;
+
+      memberProfiles.push({
+        phone: phoneStr,
+        phoneMasked,
+        name: c.name || '貴賓',
+        points: c.points || 0,
+        lineBound: Boolean(c.lineBound),
+        nudgedAt: c.nudgedAt || null,
+        orderCount,
+        totalSpent: memberSpent,
+        daysSinceLastOrder: daysSince,
+        isDormant,
+        favoriteDishName: favMenuObj ? favMenuObj.name : '尚無紀錄',
+        favoriteDishCount: favCount,
+        favoriteDishPct: favPct,
+        habitTags: Array.from(habitSet).slice(0, 4)
+      });
+    }
+
+    memberProfiles.sort((a, b) => b.totalSpent - a.totalSpent);
+
+    const safeBentoTotal = Math.max(1, totalBentosSold);
+    const dishRanking = db.menu
+      .map(m => ({
+        id: m.id,
+        name: m.name,
+        count: dishCounts[m.id] || 0,
+        revenue: dishRevenue[m.id] || 0,
+        pct: Math.round(((dishCounts[m.id] || 0) / safeBentoTotal) * 100)
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    const riceBreakdown = Object.entries(riceCounts).map(([label, count]) => ({
+      label, count, pct: Math.round((count / safeBentoTotal) * 100)
+    }));
+
+    const flavorBreakdown = Object.entries(flavorCounts)
+      .map(([label, count]) => ({
+        label, count, pct: Math.round((count / safeBentoTotal) * 100)
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    return {
+      summary: {
+        totalMembers: allCusts.length,
+        lineBoundCount,
+        repeatMemberRate: allCusts.length > 0 ? Math.round((repeatMembers / allCusts.length) * 100) : 0,
+        avgOrderValue: totalOrdersCount > 0 ? Math.round(totalRevenue / totalOrdersCount) : 0,
+        totalOrdersCount,
+        totalBentosSold,
+        totalRevenue,
+        dormantCount
+      },
+      dishRanking,
+      riceBreakdown,
+      flavorBreakdown,
+      memberProfiles
+    };
+  }
+
   function getDb() {
     try {
       const raw = localStorage.getItem(DB_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.schemaVersion === 3) return parsed;
+      }
     } catch (_) {}
     const fresh = createSeedDb();
     saveDb(fresh);
@@ -259,12 +590,37 @@
         votedPoll: false,
         lineBound: false,
         lineUserId: '',
-        lastOrder: null
+        preferences: { rice: '正常飯量', flavors: [] },
+        lastOrder: null,
+        orderHistory: []
       };
-    } else if (name && name.trim()) {
-      db.customers[phone].name = name.trim();
+    } else {
+      if (name && name.trim()) db.customers[phone].name = name.trim();
+      if (!db.customers[phone].preferences) db.customers[phone].preferences = { rice: '正常飯量', flavors: [] };
+      if (!Array.isArray(db.customers[phone].orderHistory)) db.customers[phone].orderHistory = [];
     }
     return db.customers[phone];
+  }
+
+  function recordOrderToMemberHistory(cust, order) {
+    if (!cust) return;
+    if (!Array.isArray(cust.orderHistory)) cust.orderHistory = [];
+    if (cust.orderHistory.some(h => h.id === order.id)) return;
+    cust.orderHistory.unshift({
+      id: order.id,
+      createdAt: order.createdAt,
+      total: order.total,
+      payLabel: order.payLabel,
+      items: order.items.map(it => ({
+        menuId: it.menuId,
+        name: it.name,
+        qty: it.qty,
+        unitPrice: it.unitPrice,
+        rice: it.rice,
+        flavors: it.flavors || [],
+        addons: it.addons || []
+      }))
+    });
   }
 
   function makeJsonResponse(status, obj) {
@@ -307,14 +663,27 @@
     if (method === 'GET' && route === '/api/customer') {
       const phone = normPhone(u.searchParams.get('phone') || '');
       const customer = phone && db.customers[phone] ? db.customers[phone] : {
-        phone, name: '', points: 0, otpVerified: false, votedPoll: false, lineBound: false, lastOrder: null
+        phone, name: '', points: 0, otpVerified: false, votedPoll: false, lineBound: false,
+        preferences: { rice: '正常飯量', flavors: [] }, lastOrder: null, orderHistory: []
       };
       return makeJsonResponse(200, { customer });
     }
 
-    if (method === 'POST' && route === '/api/line/bind') {
+    if (method === 'POST' && route === '/api/customer/preferences') {
       const phone = normPhone(body.phone || '');
-      if (phone.length < 9) return makeJsonResponse(400, { error: '請先提供手機號碼' });
+      if (phone.length < 9) return makeJsonResponse(400, { error: '請先登入會員門號' });
+      const cust = ensureCust(db, phone, body.name || '');
+      cust.preferences = {
+        rice: body.rice || '正常飯量',
+        flavors: Array.isArray(body.flavors) ? body.flavors : []
+      };
+      saveDb(db);
+      emitLocalSse('customer_updated', { phone });
+      return makeJsonResponse(200, { ok: true, customer: cust });
+    }
+
+    if (method === 'POST' && route === '/api/line/bind') {
+      const phone = normPhone(body.phone || '') || '0912558829';
       const cust = ensureCust(db, phone, body.displayName || '');
       const bonus = !cust.lineBound;
       cust.lineBound = true;
@@ -338,6 +707,7 @@
       const cust = ensureCust(db, body.phone, body.name);
       if (cust) cust.otpVerified = true;
       saveDb(db);
+      emitLocalSse('customer_updated', { phone: cust?.phone });
       return makeJsonResponse(200, { ok: true, customer: cust });
     }
 
@@ -435,6 +805,7 @@
         pointsCredited: isZeroPaid, status: 'received', items: validatedItems
       };
       db.orders.unshift(order);
+      recordOrderToMemberHistory(cust, order);
       saveDb(db);
       emitLocalSse('order_created', { orderId });
       return makeJsonResponse(200, { ok: true, paymentRequired: false, order, customer: cust });
@@ -478,9 +849,21 @@
         orders: db.orders.filter(o => o.status !== 'pending_payment'),
         pollOptions: db.pollOptions,
         sourceStats: db.sourceStats,
+        analytics: computeAnalytics(db),
         lineOaStatus: db.lineOaStatus,
         linePayStatus: db.linePayStatus
       });
+    }
+
+    if (method === 'POST' && route.startsWith('/api/kitchen/members/') && route.endsWith('/nudge')) {
+      const parts = route.split('/');
+      const phone = normPhone(decodeURIComponent(parts[4]));
+      const cust = db.customers[phone];
+      if (!cust) return makeJsonResponse(404, { error: '找不到此會員' });
+      cust.nudgedAt = new Date().toISOString();
+      saveDb(db);
+      emitLocalSse('customer_updated', { phone });
+      return makeJsonResponse(200, { ok: true, pushRes: { sent: true, mode: 'simulated' } });
     }
 
     if (method === 'POST' && route.startsWith('/api/kitchen/orders/') && route.endsWith('/advance')) {
@@ -568,6 +951,7 @@
           cust.points += order.earnedPoints;
           order.pointsCredited = true;
         }
+        recordOrderToMemberHistory(cust, order);
       }
       const slotObj = db.timeSlots.find(s => s.label === order.slot);
       if (slotObj) slotObj.booked += (order.totalBentos || 1);
@@ -583,7 +967,6 @@
     return db.orders.find(o => o.id === orderId) || null;
   };
 
-  // Intercept fetch & EventSource when in static mode (or if backend unreachable)
   const nativeFetch = window.fetch.bind(window);
   window.fetch = async function (input, init) {
     const urlStr = typeof input === 'string' ? input : input.url;
