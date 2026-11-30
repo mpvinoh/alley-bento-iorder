@@ -264,7 +264,12 @@
     const targetUrl = getPosterTargetUrl();
     document.getElementById('poster-headline').innerHTML = preset.headline;
     document.getElementById('poster-subcopy').textContent = preset.subcopy;
-    document.getElementById('poster-qr-img').src = `/api/qrcode?text=${encodeURIComponent(targetUrl)}`;
+    const qrImg = document.getElementById('poster-qr-img');
+    if (window.__HIYORI_STATIC_HOST) {
+      qrImg.src = `./images/qr_${state.posterPreset}.svg`;
+    } else {
+      qrImg.src = `./api/qrcode?text=${encodeURIComponent(targetUrl)}`;
+    }
 
     document.querySelectorAll('[data-poster-preset]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.posterPreset === state.posterPreset);

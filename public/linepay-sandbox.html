@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LINE Pay 付款授權｜日和木盒便當</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; }
+    body { background: #f4f6f8; color: #1e293b; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .card { width: 100%; max-width: 400px; background: #fff; border-radius: 24px; overflow: hidden; box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08); }
+    .top { background: #06C755; color: #fff; padding: 24px 24px 20px; text-align: center; }
+    .brand { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+    .tag { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,0.22); font-size: 12px; font-weight: 600; }
+    .body { padding: 24px; }
+    .merchant { font-size: 13px; color: #64748b; }
+    .merchant strong { display: block; font-size: 18px; color: #0f172a; margin-top: 2px; }
+    .amount-box { margin: 18px 0; padding: 16px; background: #f8fafc; border-radius: 16px; display: flex; justify-content: space-between; align-items: baseline; }
+    .amount-box .lbl { font-size: 14px; color: #475569; font-weight: 600; }
+    .amount-box .val { font-size: 28px; font-weight: 800; color: #06C755; }
+    .btn-pay { display: block; width: 100%; padding: 15px; border-radius: 14px; background: #06C755; color: #fff; border: none; cursor: pointer; font-size: 16px; font-weight: 700; margin-top: 20px; transition: opacity 0.15s; }
+    .btn-pay:hover { opacity: 0.92; }
+    .btn-cancel { display: block; width: 100%; padding: 12px; text-align: center; text-decoration: none; font-size: 14px; color: #64748b; margin-top: 8px; }
+    .note { margin-top: 16px; font-size: 12px; color: #94a3b8; line-height: 1.5; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <div class="brand">LINE Pay</div>
+      <div class="tag">Sandbox 線上付款確認</div>
+    </div>
+    <div class="body">
+      <div class="merchant">
+        特約商店
+        <strong id="merchant-label">日和木盒便當</strong>
+      </div>
+      <div class="amount-box">
+        <span class="lbl">應付總額</span>
+        <span id="amount-label" class="val">NT$ 0</span>
+      </div>
+      <div id="items-list"></div>
+      <button id="btn-confirm" class="btn-pay" type="button">確認使用 LINE Pay 付款</button>
+      <a id="btn-cancel" class="btn-cancel" href="./index.html?linepay=cancel">取消並返回商店</a>
+      <p class="note">正式上線填入商店 Channel ID 與 Secret 後，將直接跳轉官方 LINE App 授權頁。</p>
+    </div>
+  </div>
+
+  <script src="./api-fallback.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const orderId = params.get('orderId') || '';
+    const order = window.__hiyoriGetOrder && window.__hiyoriGetOrder(orderId);
+
+    if (!order) {
+      window.location.href = './index.html';
+    } else {
+      document.getElementById('merchant-label').textContent = `日和木盒便當（單號 #${order.id}）`;
+      document.getElementById('amount-label').textContent = `NT$ ${order.total}`;
+      document.getElementById('items-list').innerHTML = order.items.map(it => `
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:14px;color:#334155;">
+          <span>${it.name} × ${it.qty}</span>
+          <span style="font-weight:600;">NT$ ${it.unitPrice * it.qty}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('btn-confirm').onclick = () => {
+        window.__hiyoriConfirmLinePayOrder(orderId);
+        window.location.href = `./index.html?orderId=${encodeURIComponent(orderId)}&paid=1`;
+      };
+    }
+  </script>
+</body>
+</html>

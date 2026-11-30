@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>店家接單後台｜日和木盒便當</title>
-  <link rel="stylesheet" href="/index.css" />
+  <link rel="stylesheet" href="./index.css" />
 </head>
 <body>
 
@@ -22,7 +22,7 @@
 
       <div class="header-actions">
         <button id="btn-kds-sound" class="pill-action" type="button">🔔 提示音：開</button>
-        <a href="/" class="pill-action" style="text-decoration:none;">📱 返回顧客點餐頁</a>
+        <a href="./index.html" class="pill-action" style="text-decoration:none;">📱 返回顧客點餐頁</a>
       </div>
     </div>
   </header>
@@ -113,7 +113,7 @@
             巷內 30m 現做便當<br />手機掃碼先點・到了直接拿！
           </h3>
           <div class="poster-qr-frame">
-            <img id="poster-qr-img" src="/api/qrcode?text=http://localhost:3000" alt="點餐與加 LINE 專屬 QR Code" />
+            <img id="poster-qr-img" src="./images/qr_alley.svg" alt="點餐與加 LINE 專屬 QR Code" />
           </div>
           <div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#EAFBF0;color:#059642;font-size:0.82rem;font-weight:800;">
             💬 支援 LINE 點餐通知 ＆ LINE Pay 快取
@@ -220,6 +220,7 @@
 
   </main>
 
-  <script src="/kitchen.js"></script>
+  <script src="./api-fallback.js"></script>
+  <script src="./kitchen.js"></script>
 </body>
 </html>

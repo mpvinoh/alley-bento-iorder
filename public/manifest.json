@@ -2,13 +2,13 @@
   "name": "日和木盒便當｜線上預訂快取",
   "short_name": "日和便當",
   "description": "巷弄內現做溫潤木片便當，免排隊線上預訂、支援 LINE Pay 與買10送1熟客集點。",
-  "start_url": "/?src=PWA桌面快取",
+  "start_url": "./?src=PWA桌面快取",
   "display": "standalone",
   "background_color": "#FAF7F2",
   "theme_color": "#C2491D",
   "icons": [
     {
-      "src": "/images/pork_chop.jpg",
+      "src": "./images/pork_chop.jpg",
       "sizes": "512x512",
       "type": "image/jpeg"
     }
