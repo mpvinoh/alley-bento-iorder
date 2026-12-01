@@ -1,19 +1,19 @@
 (() => {
   const POSTER_PRESETS = {
     alley: {
-      src: '巷口立牌掃碼',
-      headline: '巷內 30m 現做便當<br />手機掃碼先點・到了直接拿！',
-      subcopy: '🎁 加 LINE 好友領 1 點，集滿 10 個免費送「招牌滷排骨便當」！'
+      src: '119巷口立牌掃碼',
+      headline: '指南路 119 巷內現炸排骨・雞排<br />手機掃碼先點・免排隊直接拿！',
+      subcopy: '🎁 加 LINE 好友領 1 點，集滿 10 個免費送招牌「排骨飯」！'
     },
     campus: {
-      src: '大學傳單掃碼',
-      headline: '下課免排隊乾等！<br />線上預訂免費加飯＋買 10 送 1',
-      subcopy: '🎓 幫室友一起訂也能全部累點在你帳號，湊滿 10 個免費換排骨木盒！'
+      src: '政大傳單掃碼',
+      headline: '政大同學下課免排隊乾等！<br />線上預訂免費加飯＋買 10 送 1',
+      subcopy: '🎓 幫室友一起訂也能全部累點在你帳號，集滿 10 個免費換排骨飯！'
     },
     counter: {
       src: '店內櫃檯掃碼',
-      headline: '加入官方 LINE 熟客點餐<br />下次通勤路上 5 秒預訂免現場等',
-      subcopy: '💬 開啟 LINE 自動出餐通知，裝盒完成立刻傳訊提醒取餐！'
+      headline: '加入政大排骨王 LINE 熟客點餐<br />下次通勤下課 5 秒預訂免現場等',
+      subcopy: '💬 開啟 LINE 自動出餐通知，現炸裝盒完成立刻傳訊提醒取餐！'
     }
   };
 
@@ -280,7 +280,7 @@
         <div class="crm-kpi-card">
           <div class="crm-kpi-label">平均客單價</div>
           <div class="crm-kpi-val">NT$ ${a.summary.avgOrderValue}</div>
-          <div class="crm-kpi-sub">累積售出 ${a.summary.totalBentosSold} 個木盒便當</div>
+          <div class="crm-kpi-sub">累積售出 ${a.summary.totalBentosSold} 份現做便當</div>
         </div>
         <div class="crm-kpi-card">
           <div class="crm-kpi-label">沉睡熟客預警</div>
@@ -406,7 +406,7 @@
             const name = btn.dataset.nudgeName;
             await fetch(`/api/kitchen/members/${encodeURIComponent(phone)}/nudge`, { method: 'POST' });
             await fetchKitchenState(false);
-            showToast(`💬 已透過 LINE 發送「免費招待滷蛋回購券」給 ${name}！`);
+            showToast(`💬 已透過 LINE 發送「免費招待單點青菜回購券」給 ${name}！`);
           };
         });
       }

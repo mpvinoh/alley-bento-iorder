@@ -1,14 +1,22 @@
 /**
  * Hybrid Cloud / Static Mode Adapter (GitHub Pages + Node.js Seamless Dual-Mode)
- * Supports Member Login, Saved Dietary Preferences, Order History Reordering,
- * and Live Member CRM & Purchase Preference Analytics across browser tabs!
+ * Synced with 政大排骨王 (NCCU Pork King) Official 12-Item Menu & Price Database (schemaVersion 5)
  */
 (() => {
-  const DB_KEY = 'hiyori_shared_db_v3';
-  const CHANNEL_NAME = 'hiyori_realtime_bus_v3';
+  const DB_KEY = 'porkking_shared_db_v5';
+  const CHANNEL_NAME = 'porkking_realtime_bus_v5';
   const isStaticHost =
     window.location.hostname.endsWith('github.io') ||
     window.location.protocol === 'file:';
+
+  const ADDON_PRICES = {
+    '單點白飯': 15,
+    '單點青菜': 20,
+    '單點排骨': 65,
+    '單點滷雞腿': 65,
+    '單點燒肉': 70,
+    '單點炸雞腿': 80
+  };
 
   const bus = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL_NAME) : null;
   const localSseListeners = new Set();
@@ -48,83 +56,152 @@
 
   function createSeedDb() {
     return {
-      schemaVersion: 3,
-      storeId: 'hiyori-alley-01',
+      schemaVersion: 5,
+      storeId: 'nccu-porkking-01',
       store: {
-        name: '日和木盒便當',
-        subtitle: '復興南路巷內 30m・現做溫潤木片便當',
-        dailySideDishes: '蒜炒脆高麗菜、番茄滑蛋、清炒時蔬、香滷豆干',
+        name: '政大排骨王',
+        subtitle: '每日新鮮現點現做・營養均衡 料好又衛生',
+        address: '台北市文山區指南路二段119巷8號',
+        phone: '(02) 2937-5022',
+        hours: '週一至週五 10:00–13:00、16:00–19:00｜週六 10:00–13:00（週日公休）',
+        dailySideDishes: '涼拌豆干絲、清炒高麗菜、季節鮮蔬、附香腸片與半顆滷蛋',
         slotCapacity: 10,
         freeRewardMenuId: 'pork-chop',
-        freeRewardName: '招牌黃金滷排骨便當',
-        alleyHint: '看到復興南路轉角 7-ELEVEN 旁小巷轉入，步行 30 公尺右手邊木質暖光店面即達。'
+        freeRewardName: '排骨飯',
+        alleyHint: '由政大指南路二段轉入 119 巷步行約 30 秒，8 號即達政大排骨王。'
       },
       menu: [
         {
-          id: 'crispy-chicken',
-          name: '脆皮椒鹽大雞腿木盒',
+          id: 'pork-chop',
+          name: '排骨飯',
+          price: 110,
+          category: 'fried',
+          popular: true,
+          badge: '鎮店招牌・10點免費換',
+          soldOut: false,
+          image: './images/porkchop_real.jpg',
+          desc: '現點現炸金黃厚實大排骨，附香腸片、滷蛋與三樣新鮮現炒配菜'
+        },
+        {
+          id: 'shaorou',
+          name: '燒肉飯',
+          price: 120,
+          category: 'fried',
+          popular: true,
+          badge: '超人氣必點',
+          soldOut: false,
+          image: './images/shaorou_real.jpg',
+          desc: '獨門醃製酥炸切片燒肉，外酥內嫩鹹香下飯，搭配豐盛四配菜'
+        },
+        {
+          id: 'chicken-cutlet',
+          name: '雞排飯',
           price: 130,
           category: 'fried',
           popular: true,
-          badge: '人氣 No.1',
+          badge: '人氣 No.1 巨無霸',
           soldOut: false,
-          image: './images/chicken_leg.jpg',
-          desc: '現炸薄脆金黃外皮鎖住鮮嫩肉汁，附椒鹽與每日四樣現炒時蔬'
+          image: './images/chickencutlet_real.jpg',
+          desc: '蓋滿整個便當盒的超大片金黃香酥雞排，政大學生飽足首選'
         },
         {
-          id: 'pork-chop',
-          name: '招牌黃金滷排骨木盒',
+          id: 'fish-nuggets',
+          name: '土魠魚塊飯',
+          price: 110,
+          category: 'seafood',
+          popular: true,
+          badge: '香酥海味',
+          soldOut: false,
+          image: './images/fishnugget_real.jpg',
+          desc: '現炸金黃香酥無刺土魠魚塊四塊，鮮甜不油膩、營養滿分'
+        },
+        {
+          id: 'fried-leg',
+          name: '炸雞腿飯',
+          price: 130,
+          category: 'fried',
+          popular: true,
+          badge: '現炸酥脆',
+          soldOut: false,
+          image: './images/fried_leg.jpg',
+          desc: '外皮金黃酥脆、肉汁飽滿的現炸大雞腿，搭配每日新鮮配菜'
+        },
+        {
+          id: 'pork-fried-rice',
+          name: '排骨蛋炒飯',
+          price: 130,
+          category: 'friedrice',
+          popular: true,
+          badge: '老饕激推',
+          soldOut: false,
+          image: './images/pork_fried_rice.jpg',
+          desc: '大火快炒粒粒分明蔥花蛋炒飯，鋪上整片現炸厚切大排骨'
+        },
+        {
+          id: 'braised-leg',
+          name: '滷雞腿飯',
           price: 110,
           category: 'braised',
-          popular: true,
-          badge: '集滿10點免費換',
-          soldOut: false,
-          image: './images/pork_chop.jpg',
-          desc: '厚切帶骨里肌先炸後滷、蔥花提香，鹹甜入味的鎮店經典'
-        },
-        {
-          id: 'braised-pork',
-          name: '古早味秘製控肉木盒',
-          price: 115,
-          category: 'braised',
-          popular: true,
-          badge: '人氣推薦',
-          soldOut: false,
-          image: './images/pork_belly.jpg',
-          desc: '慢火細燉琥珀色三層五花肉配入味筍絲，入口即化不膩口'
-        },
-        {
-          id: 'grilled-mackerel',
-          name: '挪威鹽烤鯖魚木盒',
-          price: 125,
-          category: 'healthy',
           popular: false,
-          badge: '清爽少油',
+          badge: '經典老滷',
           soldOut: false,
-          image: './images/grilled_mackerel.jpg',
-          desc: '慢火乾煎逼出魚皮迷人香氣，附新鮮黃檸檬角清爽解膩'
+          image: './images/braised_leg.jpg',
+          desc: '陳年滷汁慢火燉煮入味大雞腿，肉質軟嫩多汁、鹹香回甘'
         },
         {
-          id: 'sousvide-chicken',
-          name: '舒肥香草嫩雞胸木盒',
-          price: 120,
-          category: 'healthy',
-          popular: false,
-          badge: '高蛋白輕食',
-          soldOut: false,
-          image: './images/chicken_breast.jpg',
-          desc: '迷迭香低溫舒肥雞胸搭配烤紫薯與青花菜，低脂飽足首選'
-        },
-        {
-          id: 'braised-thigh',
-          name: '醬燒去骨雞腿排木盒',
-          price: 100,
+          id: 'kongrou',
+          name: '控肉飯',
+          price: 110,
           category: 'braised',
           popular: false,
-          badge: '百元超值',
+          badge: '古早味滷香',
           soldOut: false,
-          image: './images/braised_thigh.jpg',
-          desc: '陳年老滷慢燒去骨嫩雞腿排撒白芝麻，附近學生與住家最愛'
+          image: './images/kongrou.jpg',
+          desc: '嚴選肥瘦相間豬五花慢滷至軟嫩入味，淋上滷汁超下飯'
+        },
+        {
+          id: 'lemon-chicken',
+          name: '檸檬雞柳飯',
+          price: 110,
+          category: 'fried',
+          popular: false,
+          badge: '清爽開胃',
+          soldOut: false,
+          image: './images/lemon_chicken.jpg',
+          desc: '金黃酥炸鮮嫩雞柳條佐清新檸檬香，清爽順口不膩口'
+        },
+        {
+          id: 'shrimp-roll',
+          name: '蝦捲飯',
+          price: 110,
+          category: 'seafood',
+          popular: false,
+          badge: '鮮甜酥脆',
+          soldOut: false,
+          image: './images/shrimp_roll.jpg',
+          desc: '外皮金黃酥脆、內餡飽滿彈牙的鮮蝦捲，搭配均衡配菜'
+        },
+        {
+          id: 'shishamo',
+          name: '柳葉魚飯',
+          price: 110,
+          category: 'seafood',
+          popular: false,
+          badge: '香酥爆卵',
+          soldOut: false,
+          image: './images/shishamo.jpg',
+          desc: '現炸香酥飽滿柳葉魚四尾撒椒鹽，口口香脆鮮美'
+        },
+        {
+          id: 'veggie-rice',
+          name: '菜飯',
+          price: 85,
+          category: 'friedrice',
+          popular: false,
+          badge: '85元營養輕食',
+          soldOut: false,
+          image: './images/veggie_rice.jpg',
+          desc: '豐盛現炒時蔬配菜＋香腸片與半顆滷蛋，百元內均衡飽足'
         }
       ],
       timeSlots: [
@@ -145,8 +222,8 @@
           lineUserId: 'SIM-STU-CHEN',
           preferences: { rice: '免費加飯', flavors: ['加辣菜脯'] },
           lastOrder: {
-            menuId: 'crispy-chicken',
-            name: '脆皮椒鹽大雞腿木盒',
+            menuId: 'chicken-cutlet',
+            name: '雞排飯',
             rice: '免費加飯',
             flavors: ['加辣菜脯'],
             addons: []
@@ -155,31 +232,31 @@
             {
               id: 'A14',
               createdAt: daysAgoIso(1),
-              total: 275,
+              total: 260,
               payLabel: 'LINE Pay 已付',
               items: [
-                { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 145, rice: '免費加飯', flavors: ['加辣菜脯'], addons: ['香Q滷蛋'] },
-                { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] }
+                { menuId: 'chicken-cutlet', name: '雞排飯', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
+                { menuId: 'pork-fried-rice', name: '排骨蛋炒飯', qty: 1, unitPrice: 130, rice: '正常飯量', flavors: ['加辣菜脯'], addons: [] }
               ]
             },
             {
               id: 'A09',
               createdAt: daysAgoIso(4),
-              total: 240,
+              total: 260,
               payLabel: 'LINE Pay 已付',
               items: [
-                { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
-                { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 110, rice: '免費加飯', flavors: [], addons: [] }
+                { menuId: 'chicken-cutlet', name: '雞排飯', qty: 1, unitPrice: 150, rice: '免費加飯', flavors: ['加辣菜脯'], addons: ['單點青菜'] },
+                { menuId: 'pork-chop', name: '排骨飯', qty: 1, unitPrice: 110, rice: '免費加飯', flavors: [], addons: [] }
               ]
             },
             {
               id: 'A03',
               createdAt: daysAgoIso(8),
-              total: 250,
+              total: 260,
               payLabel: '到店已收款',
               items: [
-                { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 150, rice: '免費加飯', flavors: ['加辣菜脯'], addons: ['古早味紅茶'] },
-                { menuId: 'braised-thigh', name: '醬燒去骨雞腿排木盒', qty: 1, unitPrice: 100, rice: '免費加飯', flavors: [], addons: [] }
+                { menuId: 'chicken-cutlet', name: '雞排飯', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
+                { menuId: 'fried-leg', name: '炸雞腿飯', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: [], addons: [] }
               ]
             }
           ]
@@ -194,8 +271,8 @@
           lineUserId: 'SIM-VIP-LIN',
           preferences: { rice: '飯少', flavors: ['不要滷汁'] },
           lastOrder: {
-            menuId: 'grilled-mackerel',
-            name: '挪威鹽烤鯖魚木盒',
+            menuId: 'shaorou',
+            name: '燒肉飯',
             rice: '飯少',
             flavors: ['不要滷汁'],
             addons: []
@@ -204,31 +281,31 @@
             {
               id: 'A15',
               createdAt: daysAgoIso(2),
-              total: 245,
+              total: 230,
               payLabel: 'LINE Pay 已付',
               items: [
-                { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 125, rice: '飯少', flavors: ['不要滷汁'], addons: [] },
-                { menuId: 'sousvide-chicken', name: '舒肥香草嫩雞胸木盒', qty: 1, unitPrice: 120, rice: '飯少', flavors: ['不要滷汁'], addons: [] }
+                { menuId: 'shaorou', name: '燒肉飯', qty: 1, unitPrice: 120, rice: '飯少', flavors: ['不要滷汁'], addons: [] },
+                { menuId: 'fish-nuggets', name: '土魠魚塊飯', qty: 1, unitPrice: 110, rice: '飯少', flavors: ['不要滷汁'], addons: [] }
               ]
             },
             {
               id: 'A10',
               createdAt: daysAgoIso(5),
-              total: 275,
+              total: 225,
               payLabel: 'LINE Pay 已付',
               items: [
-                { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 150, rice: '飯少', flavors: ['不要滷汁'], addons: ['主廚例湯'] },
-                { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 125, rice: '飯少', flavors: ['不要滷汁'], addons: [] }
+                { menuId: 'shaorou', name: '燒肉飯', qty: 1, unitPrice: 140, rice: '飯少', flavors: ['不要滷汁'], addons: ['單點青菜'] },
+                { menuId: 'veggie-rice', name: '菜飯', qty: 1, unitPrice: 85, rice: '飯少', flavors: ['不要滷汁'], addons: [] }
               ]
             },
             {
               id: 'A04',
               createdAt: daysAgoIso(9),
-              total: 235,
+              total: 230,
               payLabel: 'LINE Pay 已付',
               items: [
-                { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 125, rice: '飯少', flavors: ['不要滷汁'], addons: [] },
-                { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: [], addons: [] }
+                { menuId: 'shaorou', name: '燒肉飯', qty: 1, unitPrice: 120, rice: '飯少', flavors: ['不要滷汁'], addons: [] },
+                { menuId: 'lemon-chicken', name: '檸檬雞柳飯', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: [], addons: [] }
               ]
             }
           ]
@@ -245,29 +322,30 @@
           preferences: { rice: '正常飯量', flavors: ['加辣菜脯', '主菜分裝'] },
           lastOrder: {
             menuId: 'pork-chop',
-            name: '招牌黃金滷排骨木盒',
+            name: '排骨飯',
             rice: '正常飯量',
             flavors: ['加辣菜脯'],
-            addons: ['香Q滷蛋']
+            addons: []
           },
           orderHistory: [
             {
               id: 'A02',
               createdAt: daysAgoIso(18),
-              total: 250,
+              total: 285,
               payLabel: 'LINE Pay 已付',
               items: [
-                { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 2, unitPrice: 125, rice: '正常飯量', flavors: ['加辣菜脯'], addons: ['香Q滷蛋'] }
+                { menuId: 'pork-chop', name: '排骨飯', qty: 2, unitPrice: 110, rice: '正常飯量', flavors: ['加辣菜脯'], addons: [] },
+                { menuId: 'pork-chop', name: '排骨飯', qty: 1, unitPrice: 65, rice: '正常飯量', flavors: [], addons: ['單點排骨'] }
               ]
             },
             {
               id: 'A01',
               createdAt: daysAgoIso(25),
-              total: 235,
+              total: 220,
               payLabel: '到店已收款',
               items: [
-                { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 120, rice: '正常飯量', flavors: ['主菜分裝'], addons: [] },
-                { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 1, unitPrice: 115, rice: '正常飯量', flavors: ['加辣菜脯'], addons: [] }
+                { menuId: 'pork-chop', name: '排骨飯', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: ['主菜分裝'], addons: [] },
+                { menuId: 'kongrou', name: '控肉飯', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: ['加辣菜脯'], addons: [] }
               ]
             }
           ]
@@ -283,29 +361,30 @@
           preferences: { rice: '免費加飯', flavors: [] },
           lastOrder: {
             menuId: 'pork-chop',
-            name: '招牌黃金滷排骨木盒',
+            name: '排骨飯',
             rice: '免費加飯',
             flavors: [],
-            addons: ['香Q滷蛋']
+            addons: []
           },
           orderHistory: [
             {
               id: 'A18',
               createdAt: new Date(Date.now() - 360000).toISOString(),
-              total: 240,
+              total: 230,
               payLabel: 'LINE Pay 已付',
               items: [
-                { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 125, rice: '免費加飯', flavors: [], addons: ['香Q滷蛋'] },
-                { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 1, unitPrice: 115, rice: '正常飯量', flavors: ['不要滷汁'], addons: [] }
+                { menuId: 'pork-chop', name: '排骨飯', qty: 1, unitPrice: 110, rice: '免費加飯', flavors: [], addons: [] },
+                { menuId: 'shaorou', name: '燒肉飯', qty: 1, unitPrice: 120, rice: '正常飯量', flavors: ['不要滷汁'], addons: [] }
               ]
             },
             {
               id: 'A11',
               createdAt: daysAgoIso(3),
-              total: 230,
+              total: 240,
               payLabel: 'LINE Pay 已付',
               items: [
-                { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 2, unitPrice: 115, rice: '免費加飯', flavors: [], addons: [] }
+                { menuId: 'pork-fried-rice', name: '排骨蛋炒飯', qty: 1, unitPrice: 130, rice: '正常飯量', flavors: [], addons: [] },
+                { menuId: 'braised-leg', name: '滷雞腿飯', qty: 1, unitPrice: 110, rice: '免費加飯', flavors: [], addons: [] }
               ]
             }
           ]
@@ -320,8 +399,8 @@
           lineUserId: '',
           preferences: { rice: '正常飯量', flavors: [] },
           lastOrder: {
-            menuId: 'crispy-chicken',
-            name: '脆皮椒鹽大雞腿木盒',
+            menuId: 'fried-leg',
+            name: '炸雞腿飯',
             rice: '免費加飯',
             flavors: ['加辣菜脯'],
             addons: []
@@ -330,28 +409,28 @@
             {
               id: 'A19',
               createdAt: new Date().toISOString(),
-              total: 230,
+              total: 240,
               payLabel: '到店付款',
               items: [
-                { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
-                { menuId: 'braised-thigh', name: '醬燒去骨雞腿排木盒', qty: 1, unitPrice: 100, rice: '正常飯量', flavors: [], addons: [] }
+                { menuId: 'fried-leg', name: '炸雞腿飯', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
+                { menuId: 'fish-nuggets', name: '土魠魚塊飯', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: [], addons: [] }
               ]
             }
           ]
         }
       },
       pollOptions: [
-        { id: 'tomato-egg', name: '番茄滑蛋', votes: 46 },
-        { id: 'garlic-cabbage', name: '蒜炒脆高麗菜', votes: 41 },
-        { id: 'mapo-tofu', name: '家常麻婆豆腐', votes: 32 },
-        { id: 'braised-cabbage', name: '開陽滷白菜', votes: 25 },
-        { id: 'vermicelli', name: '螞蟻上樹冬粉', votes: 21 },
-        { id: 'salted-egg-melon', name: '金沙鹹蛋苦瓜', votes: 16 }
+        { id: 'tofu-strips', name: '涼拌香芹豆干絲', votes: 52 },
+        { id: 'garlic-cabbage', name: '清炒脆高麗菜', votes: 48 },
+        { id: 'zucchini-stir', name: '家常炒絲瓜／櫛瓜', votes: 36 },
+        { id: 'tomato-egg', name: '番茄滑蛋', votes: 33 },
+        { id: 'mapo-tofu', name: '香辣麻婆豆腐', votes: 24 },
+        { id: 'bok-choy', name: '蒜炒青江菜', votes: 19 }
       ],
       sourceStats: {
-        'LINE官方帳號選單': 31,
-        'Google搜尋/地圖': 24,
-        '巷口立牌掃碼': 17
+        'LINE官方帳號選單': 34,
+        'Google搜尋/地圖': 26,
+        '119巷口立牌掃碼': 19
       },
       lineOaStatus: { liffId: '', addFriendUrl: '', pushConfigured: false },
       linePayStatus: { configured: false, env: 'sandbox', channelIdMasked: '' },
@@ -364,19 +443,19 @@
           customerName: '張先生',
           phone: '0922418409',
           phoneTail: '409',
-          source: '巷口立牌掃碼',
+          source: '119巷口立牌掃碼',
           payMethod: 'cash',
           payLabel: '到店付款',
           paymentStatus: 'unpaid_pickup',
           lineNotified: false,
-          total: 230,
+          total: 240,
           earnedPoints: 2,
           usedRewards: 0,
           pointsCredited: false,
           status: 'received',
           items: [
-            { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [], isReward: false },
-            { menuId: 'braised-thigh', name: '醬燒去骨雞腿排木盒', qty: 1, unitPrice: 100, rice: '正常飯量', flavors: [], addons: [], isReward: false }
+            { menuId: 'fried-leg', name: '炸雞腿飯', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [], isReward: false },
+            { menuId: 'fish-nuggets', name: '土魠魚塊飯', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: [], addons: [], isReward: false }
           ]
         },
         {
@@ -391,14 +470,14 @@
           payLabel: 'LINE Pay 已付',
           paymentStatus: 'paid',
           lineNotified: true,
-          total: 240,
+          total: 230,
           earnedPoints: 2,
           usedRewards: 0,
           pointsCredited: true,
           status: 'ready',
           items: [
-            { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 125, rice: '免費加飯', flavors: [], addons: ['香Q滷蛋'], isReward: false },
-            { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 1, unitPrice: 115, rice: '正常飯量', flavors: ['不要滷汁'], addons: [] }
+            { menuId: 'pork-chop', name: '排骨飯', qty: 1, unitPrice: 110, rice: '免費加飯', flavors: [], addons: [], isReward: false },
+            { menuId: 'shaorou', name: '燒肉飯', qty: 1, unitPrice: 120, rice: '正常飯量', flavors: ['不要滷汁'], addons: [], isReward: false }
           ]
         }
       ]
@@ -415,9 +494,9 @@
       '加辣菜脯': 0,
       '不要滷汁': 0,
       '主菜分裝': 0,
-      '加購：香Q滷蛋': 0,
-      '加購：古早味紅茶': 0,
-      '加購：主廚例湯': 0
+      '加購：單點青菜': 0,
+      '加購：單點排骨': 0,
+      '加購：單點白飯': 0
     };
 
     let totalOrdersCount = 0;
@@ -467,8 +546,8 @@
           }
           for (const ad of (it.addons || [])) {
             const key = `加購：${ad}`;
-            if (flavorCounts[key] !== undefined) flavorCounts[key] += q;
-            perMemberHabits[`常配${ad}`] = (perMemberHabits[`常配${ad}`] || 0) + q;
+            flavorCounts[key] = (flavorCounts[key] || 0) + q;
+            perMemberHabits[ad] = (perMemberHabits[ad] || 0) + q;
           }
         }
       }
@@ -562,7 +641,7 @@
       const raw = localStorage.getItem(DB_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed.schemaVersion === 3) return parsed;
+        if (parsed.schemaVersion === 5) return parsed;
       }
     } catch (_) {}
     const fresh = createSeedDb();
@@ -722,7 +801,6 @@
       if (rawItems.length === 0) return makeJsonResponse(400, { error: '購物袋內沒有餐點' });
 
       const cust = ensureCust(db, phone, customerName);
-      const ADDON_PRICES = { '香Q滷蛋': 15, '古早味紅茶': 20, '主廚例湯': 25 };
 
       let totalBentos = 0, paidBentos = 0, usedRewards = 0, totalAmount = 0;
       const validatedItems = [];
@@ -751,7 +829,7 @@
       }
 
       if (usedRewards > 0 && cust.points < usedRewards * 10) {
-        return makeJsonResponse(400, { error: '集點數不足兌換免費排骨便當' });
+        return makeJsonResponse(400, { error: '集點數不足兌換免費排骨飯' });
       }
       if (payMethod === 'cash' && (totalBentos >= 3 || totalAmount >= 350)) {
         return makeJsonResponse(400, { error: '滿 3 個便當或滿 350 元僅開放 LINE Pay 線上付款' });
@@ -935,7 +1013,6 @@
     return makeJsonResponse(404, { error: 'Not Found' });
   }
 
-  // Expose helper for linepay-sandbox.html
   window.__hiyoriConfirmLinePayOrder = function (orderId) {
     const db = getDb();
     const order = db.orders.find(o => o.id === orderId);

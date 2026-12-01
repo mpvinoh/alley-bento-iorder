@@ -1,49 +1,53 @@
 (() => {
   const CATEGORIES = [
-    { id: 'all', label: '全部餐點' },
-    { id: 'popular', label: '人氣推薦' },
-    { id: 'fried', label: '現炸酥脆' },
+    { id: 'all', label: '全部菜單' },
+    { id: 'popular', label: '人氣招牌' },
+    { id: 'fried', label: '香酥現炸' },
     { id: 'braised', label: '經典滷香' },
-    { id: 'healthy', label: '清爽少油' }
+    { id: 'seafood', label: '海味鮮炸' },
+    { id: 'friedrice', label: '炒飯・菜飯' }
   ];
 
   const RICE_CHOICES = [
-    { id: '正常飯量', label: '正常飯量', sub: '台梗九號香米' },
-    { id: '免費加飯', label: '免費加飯', sub: '線上預訂專屬' },
+    { id: '正常飯量', label: '正常飯量', sub: '香Q飽滿白飯' },
+    { id: '免費加飯', label: '免費加飯', sub: '政大／線上專屬' },
     { id: '飯少', label: '飯少', sub: '輕盈少負擔' }
   ];
 
   const FLAVOR_CHOICES = ['不要滷汁', '加辣菜脯', '主菜分裝'];
 
   const ADDON_CHOICES = [
-    { name: '香Q滷蛋', price: 15 },
-    { name: '古早味紅茶', price: 20 },
-    { name: '主廚例湯', price: 25 }
+    { name: '單點白飯', price: 15 },
+    { name: '單點青菜', price: 20 },
+    { name: '單點排骨', price: 65 },
+    { name: '單點滷雞腿', price: 65 },
+    { name: '單點燒肉', price: 70 },
+    { name: '單點炸雞腿', price: 80 }
   ];
 
   const STORAGE_KEYS = {
-    loggedIn: 'hiyori_member_logged_in',
-    phone: 'hiyori_customer_phone',
-    name: 'hiyori_customer_name',
-    activeOrder: 'hiyori_active_order_id',
-    source: 'hiyori_traffic_source'
+    loggedIn: 'porkking_member_logged_in',
+    phone: 'porkking_customer_phone',
+    name: 'porkking_customer_name',
+    activeOrder: 'porkking_active_order_id',
+    source: 'porkking_traffic_source'
   };
 
   const savedLoggedFlag = localStorage.getItem(STORAGE_KEYS.loggedIn);
 
   const state = {
     store: {
-      name: '日和木盒便當',
+      name: '政大排骨王',
       dailySideDishes: '',
       slotCapacity: 10,
       freeRewardMenuId: 'pork-chop',
-      freeRewardName: '招牌黃金滷排骨木盒'
+      freeRewardName: '排骨飯'
     },
     menu: [],
     timeSlots: [],
     pollOptions: [],
     isLoggedIn: savedLoggedFlag === null ? true : savedLoggedFlag === '1',
-    memberDrawerTab: 'prefs', // 'prefs' | 'history'
+    memberDrawerTab: 'prefs',
     loginForm: {
       phone: '',
       name: '',
@@ -84,7 +88,6 @@
     lineOa: { liffId: '', addFriendUrl: '', pushEnabled: false }
   };
 
-  // ==================== UTILITIES ====================
   function showToast(msg) {
     const stack = document.getElementById('toast-stack');
     const el = document.createElement('div');
@@ -100,13 +103,13 @@
     el.className = 'line-push-banner';
     el.innerHTML = `
       <div style="display:flex;align-items:center;gap:6px;font-size:0.78rem;font-weight:800;color:#06C755;">
-        <span>💬 LINE 官方帳號通知</span>
+        <span>💬 政大排骨王 LINE 通知</span>
       </div>
       <div style="font-size:0.9rem;font-weight:700;margin-top:4px;">
-        ${customerName || '貴賓'}您好，您的 #${orderId} 便當已裝盒完成！
+        ${customerName || '貴賓'}您好，您的 #${orderId} 便當已現做完成！
       </div>
       <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:2px;">
-        請至復興南路 7-11 旁巷內 30m 快取窗報單號領取。
+        請至指南路二段 119 巷 8 號櫃檯報單號快取。
       </div>
     `;
     stack.appendChild(el);
@@ -226,7 +229,6 @@
     document.head.appendChild(script);
   }
 
-  // ==================== API CALLS ====================
   async function loadBootstrap() {
     const urlParams = new URLSearchParams(window.location.search);
     const srcFromUrl = urlParams.get('src');
@@ -263,7 +265,7 @@
       window.history.replaceState({}, '', window.location.pathname);
       await fetchActiveOrder(returnedOrderId);
       state.activeView = 'tracking';
-      showToast('✅ LINE Pay 付款完成！廚房已開始準備餐點');
+      showToast('✅ LINE Pay 付款完成！廚房已開始現做您的便當');
     } else if (linepayFlag === 'cancel') {
       window.history.replaceState({}, '', window.location.pathname);
       showToast('已取消 LINE Pay 付款，您可重新選擇結帳方式');
@@ -325,7 +327,6 @@
     } catch (_) {}
   }
 
-  // ==================== SSE LIVE STREAM ====================
   function connectSse() {
     const es = new EventSource('/api/events');
     es.onmessage = async (ev) => {
@@ -379,7 +380,7 @@
       const shortName = (state.customer.name || '會員').slice(0, 4);
       if (pts >= 10) {
         loyaltyBtn.classList.add('has-reward');
-        loyaltyLbl.textContent = `🎁 ${shortName} · 換排骨`;
+        loyaltyLbl.textContent = `🎁 ${shortName} · 換排骨飯`;
       } else {
         loyaltyBtn.classList.remove('has-reward');
         loyaltyLbl.textContent = `👤 ${shortName} · ${pts}點`;
@@ -388,7 +389,7 @@
 
     const vegNote = document.getElementById('daily-veg-note');
     if (state.store.dailySideDishes) {
-      vegNote.textContent = `今日現炒配菜：${state.store.dailySideDishes}（每日更換，統一搭配出餐更迅速）`;
+      vegNote.textContent = `今日配菜：${state.store.dailySideDishes}（每日新鮮現點現做）`;
     }
 
     const banner = document.getElementById('active-order-banner');
@@ -396,8 +397,8 @@
       banner.classList.remove('hidden');
       const statusMap = {
         received: '廚房已接單',
-        packing: '正在裝盒中',
-        ready: '餐點已備妥・請取餐'
+        packing: '正在現做裝盒中',
+        ready: '便當已備妥・請取餐'
       };
       document.getElementById('banner-order-title').textContent =
         `取餐單號 #${state.activeOrder.id}・${statusMap[state.activeOrder.status] || '處理中'}`;
@@ -408,7 +409,7 @@
     } else if (state.activeView === 'tracking' && state.activeOrder) {
       banner.classList.remove('hidden');
       document.getElementById('banner-order-title').textContent = `取餐單號 #${state.activeOrder.id}・已完成取餐`;
-      document.getElementById('banner-order-sub').textContent = '感謝光臨日和木盒便當！';
+      document.getElementById('banner-order-sub').textContent = '感謝光臨政大排骨王！';
       document.getElementById('btn-toggle-order-view').textContent = '返回看菜單';
     } else {
       banner.classList.add('hidden');
@@ -428,7 +429,7 @@
           <div class="loyalty-icon">🎁</div>
           <div>
             <div class="loyalty-title">熟客買 10 送 1・記憶您的飲食偏好</div>
-            <div class="loyalty-sub">免註冊也能直接點餐；登入可自動套用常吃飯量口味並累積免費排骨便當</div>
+            <div class="loyalty-sub">免註冊也能直接點餐；登入可自動套用常吃飯量口味並免費兌換「排骨飯」</div>
           </div>
         </div>
         <button type="button" class="btn-soft-brand" id="btn-strip-login">一鍵登入</button>
@@ -463,13 +464,13 @@
           </div>
           <div class="loyalty-sub">
             ${pts >= 10
-              ? '已集滿 10 點！可免費兌換「招牌黃金滷排骨木盒」一份'
-              : `已累積 ${pts} 點，再買 ${10 - filledCount} 個便當免費送黃金滷排骨木盒`}
+              ? '已集滿 10 點！可免費兌換招牌「排骨飯」（價值 110 元）一份'
+              : `已累積 ${pts} 點，再買 ${10 - filledCount} 個便當免費送招牌「排骨飯」`}
           </div>
         </div>
       </div>
       ${canRedeem
-        ? `<button type="button" class="btn-redeem" id="btn-strip-redeem">免費換排骨便當</button>`
+        ? `<button type="button" class="btn-redeem" id="btn-strip-redeem">免費換排骨飯</button>`
         : `<div class="stamp-dots" title="已集 ${pts}/10 點">${dots}</div>`
       }
     `;
@@ -477,7 +478,6 @@
     const btnRedeem = document.getElementById('btn-strip-redeem');
     if (btnRedeem) btnRedeem.onclick = redeemRewardPorkChop;
 
-    // Returning customer 1-tap reorder
     const last = state.customer.lastOrder;
     const matchedItem = last ? state.menu.find(m => m.id === last.menuId && !m.soldOut) : null;
     if (matchedItem) {
@@ -542,7 +542,7 @@
       grid.innerHTML = `
         <div style="grid-column:1/-1;text-align:center;padding:36px 20px;background:var(--bg-surface);border-radius:var(--radius-lg);border:1px solid var(--border-soft);">
           <p style="font-weight:700;">找不到符合條件的餐點</p>
-          <button type="button" id="btn-reset-filter" class="btn-soft-brand" style="margin-top:12px;">顯示全部餐點</button>
+          <button type="button" id="btn-reset-filter" class="btn-soft-brand" style="margin-top:12px;">顯示全部菜單</button>
         </div>
       `;
       document.getElementById('btn-reset-filter').onclick = () => {
@@ -559,7 +559,7 @@
       const inBagQty = state.cart
         .filter(c => c.menuId === m.id && !c.isReward)
         .reduce((s, c) => s + c.qty, 0);
-      const isHighlight = m.id === state.store.freeRewardMenuId || m.badge.includes('No.1');
+      const isHighlight = m.id === state.store.freeRewardMenuId || m.badge.includes('No.1') || m.badge.includes('超人氣');
 
       return `
         <article class="dish-card ${m.soldOut ? 'sold-out' : ''}" data-dish="${m.id}">
@@ -577,9 +577,9 @@
             <div class="dish-footer">
               <div class="dish-price"><small>NT$</small>${m.price}</div>
               ${m.soldOut
-                ? `<span class="soldout-label">明日請早</span>`
+                ? `<span class="soldout-label">售完</span>`
                 : `<button type="button" class="btn-add-dish" data-open-dish="${m.id}">
-                    ${inBagQty > 0 ? `已選 ${inBagQty}・再加` : '+ 選購'}
+                    ${inBagQty > 0 ? `已選 ${inBagQty}` : '+ 點選'}
                   </button>`
               }
             </div>
@@ -612,7 +612,6 @@
     document.getElementById('cart-total-text').textContent = `NT$ ${getCartTotalAmount()} ➔`;
   }
 
-  // ==================== CUSTOMIZE BOTTOM SHEET (AUTO-APPLIES MEMBER PREFS!) ====================
   function openCustomizeSheet(menuId) {
     const dish = state.menu.find(m => m.id === menuId);
     if (!dish || dish.soldOut) return;
@@ -654,11 +653,11 @@
     panel.innerHTML = `
       <div class="sheet-header">
         <div style="display:flex;align-items:center;gap:12px;">
-          <img src="${c.image}" alt="${c.name}" style="width:64px;height:64px;border-radius:12px;object-fit:cover;" />
+          <img src="${c.image}" alt="${c.name}" style="width:72px;height:56px;border-radius:10px;object-fit:cover;" />
           <div>
-            <h3 style="font-size:1.1rem;font-weight:700;">${c.name}</h3>
+            <h3 style="font-size:1.1rem;font-weight:700;">${c.name} · NT$ ${c.basePrice}</h3>
             <p style="font-size:0.8rem;color:${c.appliedPrefHint ? 'var(--brand)' : 'var(--text-secondary)'};margin-top:2px;font-weight:${c.appliedPrefHint ? '600' : '400'};">
-              ${c.appliedPrefHint ? '✨ 已自動套用您的會員飲食偏好（可隨時微調）' : '單手點選即可，每日搭配四樣現炒配菜'}
+              ${c.appliedPrefHint ? '✨ 已自動套用您的會員飲食偏好（可隨時微調）' : c.desc}
             </p>
           </div>
         </div>
@@ -689,7 +688,7 @@
       </div>
 
       <div class="option-section">
-        <div class="option-label">順手單點加購 <span>選填</span></div>
+        <div class="option-label">單點加菜／雙主菜加購 <span>選填</span></div>
         <div class="choice-grid">
           ${ADDON_CHOICES.map(a => `
             <button type="button" class="choice-btn ${c.addons.includes(a.name) ? 'active' : ''}" data-addon="${a.name}">
@@ -769,12 +768,12 @@
   function redeemRewardPorkChop() {
     const rewardDish = state.menu.find(m => m.id === state.store.freeRewardMenuId);
     if (!rewardDish || rewardDish.soldOut) {
-      showToast('抱歉，黃金滷排骨今日已售完，請下次兌換！');
+      showToast('抱歉，排骨飯今日已售完，請下次兌換！');
       return;
     }
     const maxRedeem = Math.floor((state.customer.points || 0) / 10);
     if (getCartRewardCount() >= maxRedeem) {
-      showToast('免費兌換的排骨木盒已在購物袋內囉');
+      showToast('免費兌換的排骨飯已在購物袋內囉');
       return;
     }
     const pref = state.isLoggedIn && state.customer.preferences ? state.customer.preferences : { rice: '正常飯量', flavors: [] };
@@ -788,10 +787,9 @@
       qty: 1,
       isReward: true
     });
-    showToast('🎁 已將 0 元「招牌黃金滷排骨木盒」放入購物袋！');
+    showToast('🎁 已將 0 元招牌「排骨飯」放入購物袋！');
   }
 
-  // ==================== CHECKOUT & LINE PAY SHEET ====================
   function openCheckoutSheet() {
     if (state.cart.length === 0) return;
     const needed = getCartTotalBentos();
@@ -823,7 +821,7 @@
       <div class="sheet-header">
         <div>
           <h3 style="font-size:1.15rem;font-weight:700;">確認餐點與結帳</h3>
-          <p style="font-size:0.8rem;color:var(--text-secondary);margin-top:2px;">預訂完成免排隊，到店報單號直接取餐</p>
+          <p style="font-size:0.8rem;color:var(--text-secondary);margin-top:2px;">現點現做免排隊，到店報單號直接快取</p>
         </div>
         <button type="button" class="btn-close-circle" id="btn-close-checkout">✕</button>
       </div>
@@ -848,7 +846,7 @@
 
       ${canRedeemInBag ? `
         <div style="margin-top:10px;padding:10px 13px;border-radius:var(--radius-md);background:var(--brand-soft);display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span style="font-size:0.82rem;font-weight:700;color:var(--brand);">🎁 您有 ${pts} 點，可免費加換排骨便當</span>
+          <span style="font-size:0.82rem;font-weight:700;color:var(--brand);">🎁 您有 ${pts} 點，可免費加換「排骨飯」</span>
           <button type="button" id="btn-bag-redeem" class="btn-redeem" style="padding:5px 11px;font-size:0.78rem;">+ 0元兌換</button>
         </div>
       ` : ''}
@@ -887,7 +885,7 @@
 
         ${totalAmount === 0 ? `
           <div style="padding:12px 14px;border-radius:var(--radius-md);background:var(--linepay-soft);color:var(--success);font-size:0.86rem;font-weight:700;">
-            ✨ 本單為 10 點免費兌換（應付 NT$ 0），直接送出即可安排製作！
+            ✨ 本單為 10 點免費兌換排骨飯（應付 NT$ 0），直接送出即可現做！
           </div>
         ` : `
           <div class="choice-grid two-col">
@@ -918,7 +916,7 @@
 
       <div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--border-soft);">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;">
-          <span style="font-size:0.86rem;color:var(--text-secondary);">共 ${totalBentos} 份餐點</span>
+          <span style="font-size:0.86rem;color:var(--text-secondary);">共 ${totalBentos} 份便當</span>
           <span style="font-size:1.25rem;font-weight:800;">應付 NT$ ${totalAmount}</span>
         </div>
         ${totalAmount > 0 && isLinePay ? `
@@ -1090,7 +1088,6 @@
     }
   }
 
-  // ==================== TRACKING & POLL VIEW ====================
   function renderTrackingView() {
     const wrap = document.getElementById('section-tracking-view');
     const o = state.activeOrder;
@@ -1101,7 +1098,7 @@
 
     const steps = [
       { key: 'received', label: '已接單' },
-      { key: 'packing', label: '裝盒中' },
+      { key: 'packing', label: '現做裝盒' },
       { key: 'ready', label: '可取餐' },
       { key: 'completed', label: '已完成' }
     ];
@@ -1112,7 +1109,7 @@
       <div class="pass-card">
         <div class="pass-top">
           <div>
-            <div style="font-size:0.8rem;font-weight:700;color:var(--brand);">線上快取憑證（報單號或手機末三碼 ${o.phoneTail}）</div>
+            <div style="font-size:0.8rem;font-weight:700;color:var(--brand);">政大排骨王・線上快取憑證（末三碼 ${o.phoneTail}）</div>
             <div class="pass-number">#${o.id}</div>
             <div style="font-size:0.9rem;color:var(--text-secondary);margin-top:4px;">預計 <strong>${o.slot}</strong> 取餐 · ${o.customerName}</div>
           </div>
@@ -1139,7 +1136,7 @@
           <div style="margin-top:12px;">
             ${state.customer.lineBound
               ? `<div style="padding:10px 14px;border-radius:var(--radius-md);background:var(--linepay-soft);color:var(--success);font-size:0.84rem;font-weight:700;text-align:center;">
-                  💬 已開啟 LINE 官方帳號通知・餐點備妥時自動推播提醒
+                  💬 已開啟 LINE 官方帳號通知・便當現做完成時自動推播提醒
                 </div>`
               : `<button type="button" id="btn-bind-line-pass" class="btn-linepay-full" style="padding:12px 16px;font-size:0.88rem;">
                   💬 綁定 LINE 接收餐點完成通知（首次送 +1 點）
@@ -1150,9 +1147,9 @@
       </div>
 
       <div class="info-card">
-        <h3 style="font-size:1.02rem;font-weight:700;">📍 巷口怎麼走進來？</h3>
-        <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">認明復興南路轉角 7-ELEVEN 旁巷子轉入，右手邊暖光木盒店面即達</p>
-        <img src="./images/alley_guide.jpg" alt="巷口轉角指引實景照" class="alley-photo" />
+        <h3 style="font-size:1.02rem;font-weight:700;">📍 指南路二段 119 巷 8 號怎麼走？</h3>
+        <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">由政大指南路二段轉入 119 巷步行約 30 秒，右手邊「排骨王」即達</p>
+        <img src="./images/alley_guide.jpg" alt="指南路二段119巷排骨王路線實景" class="alley-photo" />
       </div>
 
       <div class="info-card">
@@ -1161,7 +1158,7 @@
           ${!state.customer.votedPoll ? `<span class="dish-badge highlight" style="margin:0;">首次投票送 +1 點</span>` : ''}
         </div>
         <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:3px;">
-          我們每天更換新鮮現炒配菜！點選 1～3 樣你最喜歡的家常菜色：
+          每日新鮮現炒配菜！點選 1～3 樣你最想在便當裡吃到的配菜：
         </p>
 
         <div class="poll-grid">
@@ -1176,7 +1173,7 @@
         </div>
 
         ${state.customer.votedPoll
-          ? `<div style="font-size:0.84rem;font-weight:600;color:var(--success);">✓ 感謝分享喜好！主廚會依大家票選準備明日配菜。</div>`
+          ? `<div style="font-size:0.84rem;font-weight:600;color:var(--success);">✓ 感謝分享喜好！我們會依大家票選準備明日新鮮配菜。</div>`
           : `<button type="button" id="btn-submit-poll" class="btn-primary-full">送出配菜許願</button>`
         }
       </div>
@@ -1232,7 +1229,6 @@
     };
   }
 
-  // ==================== MEMBER CENTER & LOGIN MODAL ====================
   function openLoyaltyModal() {
     syncDraftPrefsFromCustomer();
     renderLoyaltyModalContent();
@@ -1242,13 +1238,12 @@
   function renderLoyaltyModalContent() {
     const panel = document.getElementById('loyalty-panel');
 
-    // VIEW 1: GUEST LOGIN SCREEN
     if (!state.isLoggedIn) {
       panel.innerHTML = `
         <div class="sheet-header">
           <div>
-            <h3 style="font-size:1.15rem;font-weight:700;">👤 會員快速登入</h3>
-            <p style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px;">自動記憶您的飯量口味偏好・累積買 10 送 1 點數</p>
+            <h3 style="font-size:1.15rem;font-weight:700;">👤 政大排骨王・會員登入</h3>
+            <p style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px;">自動記憶您的飯量口味偏好・累積買 10 送 1 免費換排骨飯</p>
           </div>
           <button type="button" class="btn-close-circle" id="btn-close-loyalty">✕</button>
         </div>
@@ -1278,11 +1273,11 @@
           <div class="choice-grid">
             <button type="button" class="choice-btn" data-demo-phone="0912558829" data-demo-name="陳同學">
               陳同學 (8點)
-              <span class="choice-sub">愛加飯・加辣</span>
+              <span class="choice-sub">雞排控・加飯</span>
             </button>
             <button type="button" class="choice-btn" data-demo-phone="0933701520" data-demo-name="林小姐">
               林小姐 (10點)
-              <span class="choice-sub">愛飯少・少滷汁</span>
+              <span class="choice-sub">燒肉控・換排骨飯</span>
             </button>
             <button type="button" class="choice-btn" data-demo-phone="0955204688" data-demo-name="吳先生">
               吳先生 (6點)
@@ -1340,7 +1335,6 @@
       return;
     }
 
-    // VIEW 2: LOGGED-IN MEMBER CENTER
     const pts = state.customer.points || 0;
     const history = Array.isArray(state.customer.orderHistory) ? state.customer.orderHistory : [];
     const topDish = getPersonalTopDish();
@@ -1367,7 +1361,6 @@
         </div>
       </div>
 
-      <!-- 2 Clean Sub-Tabs -->
       <div class="drawer-subtabs">
         <button type="button" class="drawer-subtab ${state.memberDrawerTab === 'prefs' ? 'active' : ''}" id="subtab-btn-prefs">
           ⚙️ 飲食偏好與集點
@@ -1380,7 +1373,7 @@
       ${state.memberDrawerTab === 'prefs' ? `
         <div>
           <div class="option-section" style="margin-top:8px;">
-            <div class="option-label">預設飯量習慣 <span>選購便當時自動幫您預選</span></div>
+            <div class="option-label">預設飯量習慣 <span>點選便當時自動幫您預選</span></div>
             <div class="choice-grid">
               ${RICE_CHOICES.map(r => `
                 <button type="button" class="choice-btn ${state.draftPrefs.rice === r.id ? 'active' : ''}" data-pref-rice="${r.id}">
@@ -1410,11 +1403,11 @@
             <div class="choice-grid">
               <button type="button" class="choice-btn" data-demo-phone="0912558829" data-demo-name="陳同學">
                 陳同學 (8點)
-                <span class="choice-sub">加飯・加辣</span>
+                <span class="choice-sub">雞排控・加飯</span>
               </button>
               <button type="button" class="choice-btn" data-demo-phone="0933701520" data-demo-name="林小姐">
                 林小姐 (10點)
-                <span class="choice-sub">飯少・少滷汁</span>
+                <span class="choice-sub">燒肉控・換排骨飯</span>
               </button>
               <button type="button" class="choice-btn" data-demo-phone="0955204688" data-demo-name="吳先生">
                 吳先生 (6點)
@@ -1579,6 +1572,13 @@
       document.getElementById('modal-alley').classList.add('hidden');
     };
 
+    document.getElementById('btn-open-menuboard').onclick = () => {
+      document.getElementById('modal-menuboard').classList.remove('hidden');
+    };
+    document.getElementById('btn-close-menuboard').onclick = () => {
+      document.getElementById('modal-menuboard').classList.add('hidden');
+    };
+
     document.getElementById('btn-open-loyalty').onclick = openLoyaltyModal;
     document.getElementById('btn-open-checkout').onclick = openCheckoutSheet;
 
@@ -1612,7 +1612,7 @@
       renderMenuGrid();
     };
 
-    ['modal-customize', 'modal-checkout', 'modal-alley', 'modal-loyalty'].forEach(id => {
+    ['modal-customize', 'modal-checkout', 'modal-alley', 'modal-loyalty', 'modal-menuboard'].forEach(id => {
       const el = document.getElementById(id);
       el.addEventListener('click', (e) => {
         if (e.target === el) el.classList.add('hidden');

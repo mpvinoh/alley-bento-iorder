@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LINE Pay 付款授權｜日和木盒便當</title>
+  <title>LINE Pay 付款授權｜政大排骨王</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; }
     body { background: #f4f6f8; color: #1e293b; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -32,7 +32,7 @@
     <div class="body">
       <div class="merchant">
         特約商店
-        <strong id="merchant-label">日和木盒便當</strong>
+        <strong id="merchant-label">政大排骨王</strong>
       </div>
       <div class="amount-box">
         <span class="lbl">應付總額</span>
@@ -54,7 +54,7 @@
     if (!order) {
       window.location.href = './index.html';
     } else {
-      document.getElementById('merchant-label').textContent = `日和木盒便當（單號 #${order.id}）`;
+      document.getElementById('merchant-label').textContent = `政大排骨王（單號 #${order.id}）`;
       document.getElementById('amount-label').textContent = `NT$ ${order.total}`;
       document.getElementById('items-list').innerHTML = order.items.map(it => `
         <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:14px;color:#334155;">
