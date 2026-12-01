@@ -24,18 +24,25 @@ const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DB_PATH = path.join(__dirname, 'data', 'store-db.json');
 
-// Runtime LINE Pay config
 const linePayRuntime = {
   channelId: process.env.LINE_PAY_CHANNEL_ID || '',
   channelSecret: process.env.LINE_PAY_CHANNEL_SECRET || '',
   env: process.env.LINE_PAY_ENV === 'production' ? 'production' : 'sandbox'
 };
 
-// Runtime LINE Official Account (LIFF + Messaging API) config
 const lineOaRuntime = {
   liffId: process.env.LINE_LIFF_ID || '',
   channelAccessToken: process.env.LINE_CHANNEL_ACCESS_TOKEN || '',
   addFriendUrl: process.env.LINE_OA_ADD_FRIEND_URL || ''
+};
+
+const ADDON_PRICES = {
+  '單點白飯': 15,
+  '單點青菜': 20,
+  '單點排骨': 65,
+  '單點滷雞腿': 65,
+  '單點燒肉': 70,
+  '單點炸雞腿': 80
 };
 
 function getLinePayBaseUrl() {
@@ -87,7 +94,7 @@ async function sendLineMessagingPush(order, cust) {
         messages: [
           {
             type: 'flex',
-            altText: `🍱 日和木盒便當：您的 #${order.id} 餐點已裝盒完成，請至快取窗領取！`,
+            altText: `🍱 政大排骨王：您的 #${order.id} 餐點已現做裝盒完成，請至櫃檯快取！`,
             contents: {
               type: 'bubble',
               header: {
@@ -104,9 +111,9 @@ async function sendLineMessagingPush(order, cust) {
                 layout: 'vertical',
                 spacing: 'sm',
                 contents: [
-                  { type: 'text', text: `${order.customerName} 您好，現做木盒便當已備妥！`, weight: 'bold', size: 'md', wrap: true },
+                  { type: 'text', text: `${order.customerName} 您好，熱騰騰便當已備妥！`, weight: 'bold', size: 'md', wrap: true },
                   { type: 'text', text: `餐點：${itemsText}`, size: 'sm', color: '#555555', wrap: true },
-                  { type: 'text', text: `狀態：${order.payLabel}（復興南路7-11旁巷內30m）`, size: 'xs', color: '#888888', wrap: true, margin: 'md' }
+                  { type: 'text', text: `狀態：${order.payLabel}（指南路二段119巷8號）`, size: 'xs', color: '#888888', wrap: true, margin: 'md' }
                 ]
               }
             }
@@ -147,7 +154,7 @@ async function sendLineCareCouponPush(cust) {
           messages: [
             {
               type: 'text',
-              text: `🍱 ${cust.name}您好！好一陣子沒見到您了，本週透過 LINE 預訂您最愛的便當，免費招待「香Q滷蛋」乙顆喔！`
+              text: `🍱 ${cust.name}您好！政大排骨王想念您了，本週透過 LINE 預訂便當免費招待「單點青菜」乙份喔！`
             }
           ]
         })
@@ -158,90 +165,159 @@ async function sendLineCareCouponPush(cust) {
   return { sent: true, mode: 'simulated_line_push' };
 }
 
-// ==================== INITIAL SEED DATABASE ====================
+// ==================== INITIAL SEED DATABASE (政大排骨王正式價目表) ====================
 function daysAgoIso(days) {
   return new Date(Date.now() - days * 86400000).toISOString();
 }
 
 function createInitialDb() {
   return {
-    schemaVersion: 3,
-    storeId: 'hiyori-alley-01',
+    schemaVersion: 5,
+    storeId: 'nccu-porkking-01',
     store: {
-      name: '日和木盒便當',
-      subtitle: '復興南路巷內 30m・現做溫潤木片便當',
-      dailySideDishes: '蒜炒脆高麗菜、番茄滑蛋、清炒時蔬、香滷豆干',
+      name: '政大排骨王',
+      subtitle: '每日新鮮現點現做・營養均衡 料好又衛生',
+      address: '台北市文山區指南路二段119巷8號',
+      phone: '(02) 2937-5022',
+      hours: '週一至週五 10:00–13:00、16:00–19:00｜週六 10:00–13:00（週日公休）',
+      dailySideDishes: '涼拌豆干絲、清炒高麗菜、季節鮮蔬、附香腸片與半顆滷蛋',
       slotCapacity: 10,
       freeRewardMenuId: 'pork-chop',
-      freeRewardName: '招牌黃金滷排骨便當',
-      alleyHint: '看到復興南路轉角 7-ELEVEN 旁小巷轉入，步行 30 公尺右手邊木質暖光店面即達。'
+      freeRewardName: '排骨飯',
+      alleyHint: '由政大指南路二段轉入 119 巷步行約 30 秒，8 號即達政大排骨王。'
     },
     menu: [
       {
-        id: 'crispy-chicken',
-        name: '脆皮椒鹽大雞腿木盒',
+        id: 'pork-chop',
+        name: '排骨飯',
+        price: 110,
+        category: 'fried',
+        popular: true,
+        badge: '鎮店招牌・10點免費換',
+        soldOut: false,
+        image: './images/porkchop_real.jpg',
+        desc: '現點現炸金黃厚實大排骨，附香腸片、滷蛋與三樣新鮮現炒配菜'
+      },
+      {
+        id: 'shaorou',
+        name: '燒肉飯',
+        price: 120,
+        category: 'fried',
+        popular: true,
+        badge: '超人氣必點',
+        soldOut: false,
+        image: './images/shaorou_real.jpg',
+        desc: '獨門醃製酥炸切片燒肉，外酥內嫩鹹香下飯，搭配豐盛四配菜'
+      },
+      {
+        id: 'chicken-cutlet',
+        name: '雞排飯',
         price: 130,
         category: 'fried',
         popular: true,
-        badge: '人氣 No.1',
+        badge: '人氣 No.1 巨無霸',
         soldOut: false,
-        image: './images/chicken_leg.jpg',
-        desc: '現炸薄脆金黃外皮鎖住鮮嫩肉汁，附椒鹽與每日四樣現炒時蔬'
+        image: './images/chickencutlet_real.jpg',
+        desc: '蓋滿整個便當盒的超大片金黃香酥雞排，政大學生飽足首選'
       },
       {
-        id: 'pork-chop',
-        name: '招牌黃金滷排骨木盒',
+        id: 'fish-nuggets',
+        name: '土魠魚塊飯',
+        price: 110,
+        category: 'seafood',
+        popular: true,
+        badge: '香酥海味',
+        soldOut: false,
+        image: './images/fishnugget_real.jpg',
+        desc: '現炸金黃香酥無刺土魠魚塊四塊，鮮甜不油膩、營養滿分'
+      },
+      {
+        id: 'fried-leg',
+        name: '炸雞腿飯',
+        price: 130,
+        category: 'fried',
+        popular: true,
+        badge: '現炸酥脆',
+        soldOut: false,
+        image: './images/fried_leg.jpg',
+        desc: '外皮金黃酥脆、肉汁飽滿的現炸大雞腿，搭配每日新鮮配菜'
+      },
+      {
+        id: 'pork-fried-rice',
+        name: '排骨蛋炒飯',
+        price: 130,
+        category: 'friedrice',
+        popular: true,
+        badge: '老饕激推',
+        soldOut: false,
+        image: './images/pork_fried_rice.jpg',
+        desc: '大火快炒粒粒分明蔥花蛋炒飯，鋪上整片現炸厚切大排骨'
+      },
+      {
+        id: 'braised-leg',
+        name: '滷雞腿飯',
         price: 110,
         category: 'braised',
-        popular: true,
-        badge: '集滿10點免費換',
-        soldOut: false,
-        image: './images/pork_chop.jpg',
-        desc: '厚切帶骨里肌先炸後滷、蔥花提香，鹹甜入味的鎮店經典'
-      },
-      {
-        id: 'braised-pork',
-        name: '古早味秘製控肉木盒',
-        price: 115,
-        category: 'braised',
-        popular: true,
-        badge: '人氣推薦',
-        soldOut: false,
-        image: './images/pork_belly.jpg',
-        desc: '慢火細燉琥珀色三層五花肉配入味筍絲，入口即化不膩口'
-      },
-      {
-        id: 'grilled-mackerel',
-        name: '挪威鹽烤鯖魚木盒',
-        price: 125,
-        category: 'healthy',
         popular: false,
-        badge: '清爽少油',
+        badge: '經典老滷',
         soldOut: false,
-        image: './images/grilled_mackerel.jpg',
-        desc: '慢火乾煎逼出魚皮迷人香氣，附新鮮黃檸檬角清爽解膩'
+        image: './images/braised_leg.jpg',
+        desc: '陳年滷汁慢火燉煮入味大雞腿，肉質軟嫩多汁、鹹香回甘'
       },
       {
-        id: 'sousvide-chicken',
-        name: '舒肥香草嫩雞胸木盒',
-        price: 120,
-        category: 'healthy',
-        popular: false,
-        badge: '高蛋白輕食',
-        soldOut: false,
-        image: './images/chicken_breast.jpg',
-        desc: '迷迭香低溫舒肥雞胸搭配烤紫薯與青花菜，低脂飽足首選'
-      },
-      {
-        id: 'braised-thigh',
-        name: '醬燒去骨雞腿排木盒',
-        price: 100,
+        id: 'kongrou',
+        name: '控肉飯',
+        price: 110,
         category: 'braised',
         popular: false,
-        badge: '百元超值',
+        badge: '古早味滷香',
         soldOut: false,
-        image: './images/braised_thigh.jpg',
-        desc: '陳年老滷慢燒去骨嫩雞腿排撒白芝麻，附近學生與住家最愛'
+        image: './images/kongrou.jpg',
+        desc: '嚴選肥瘦相間豬五花慢滷至軟嫩入味，淋上滷汁超下飯'
+      },
+      {
+        id: 'lemon-chicken',
+        name: '檸檬雞柳飯',
+        price: 110,
+        category: 'fried',
+        popular: false,
+        badge: '清爽開胃',
+        soldOut: false,
+        image: './images/lemon_chicken.jpg',
+        desc: '金黃酥炸鮮嫩雞柳條佐清新檸檬香，清爽順口不膩口'
+      },
+      {
+        id: 'shrimp-roll',
+        name: '蝦捲飯',
+        price: 110,
+        category: 'seafood',
+        popular: false,
+        badge: '鮮甜酥脆',
+        soldOut: false,
+        image: './images/shrimp_roll.jpg',
+        desc: '外皮金黃酥脆、內餡飽滿彈牙的鮮蝦捲，搭配均衡配菜'
+      },
+      {
+        id: 'shishamo',
+        name: '柳葉魚飯',
+        price: 110,
+        category: 'seafood',
+        popular: false,
+        badge: '香酥爆卵',
+        soldOut: false,
+        image: './images/shishamo.jpg',
+        desc: '現炸香酥飽滿柳葉魚四尾撒椒鹽，口口香脆鮮美'
+      },
+      {
+        id: 'veggie-rice',
+        name: '菜飯',
+        price: 85,
+        category: 'friedrice',
+        popular: false,
+        badge: '85元營養輕食',
+        soldOut: false,
+        image: './images/veggie_rice.jpg',
+        desc: '豐盛現炒時蔬配菜＋香腸片與半顆滷蛋，百元內均衡飽足'
       }
     ],
     timeSlots: [
@@ -262,8 +338,8 @@ function createInitialDb() {
         lineUserId: 'SIM-STU-CHEN',
         preferences: { rice: '免費加飯', flavors: ['加辣菜脯'] },
         lastOrder: {
-          menuId: 'crispy-chicken',
-          name: '脆皮椒鹽大雞腿木盒',
+          menuId: 'chicken-cutlet',
+          name: '雞排飯',
           rice: '免費加飯',
           flavors: ['加辣菜脯'],
           addons: []
@@ -272,31 +348,31 @@ function createInitialDb() {
           {
             id: 'A14',
             createdAt: daysAgoIso(1),
-            total: 275,
+            total: 260,
             payLabel: 'LINE Pay 已付',
             items: [
-              { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 145, rice: '免費加飯', flavors: ['加辣菜脯'], addons: ['香Q滷蛋'] },
-              { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] }
+              { menuId: 'chicken-cutlet', name: '雞排飯', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
+              { menuId: 'pork-fried-rice', name: '排骨蛋炒飯', qty: 1, unitPrice: 130, rice: '正常飯量', flavors: ['加辣菜脯'], addons: [] }
             ]
           },
           {
             id: 'A09',
             createdAt: daysAgoIso(4),
-            total: 240,
+            total: 260,
             payLabel: 'LINE Pay 已付',
             items: [
-              { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
-              { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 110, rice: '免費加飯', flavors: [], addons: [] }
+              { menuId: 'chicken-cutlet', name: '雞排飯', qty: 1, unitPrice: 150, rice: '免費加飯', flavors: ['加辣菜脯'], addons: ['單點青菜'] },
+              { menuId: 'pork-chop', name: '排骨飯', qty: 1, unitPrice: 110, rice: '免費加飯', flavors: [], addons: [] }
             ]
           },
           {
             id: 'A03',
             createdAt: daysAgoIso(8),
-            total: 250,
+            total: 260,
             payLabel: '到店已收款',
             items: [
-              { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 150, rice: '免費加飯', flavors: ['加辣菜脯'], addons: ['古早味紅茶'] },
-              { menuId: 'braised-thigh', name: '醬燒去骨雞腿排木盒', qty: 1, unitPrice: 100, rice: '免費加飯', flavors: [], addons: [] }
+              { menuId: 'chicken-cutlet', name: '雞排飯', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
+              { menuId: 'fried-leg', name: '炸雞腿飯', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: [], addons: [] }
             ]
           }
         ]
@@ -311,8 +387,8 @@ function createInitialDb() {
         lineUserId: 'SIM-VIP-LIN',
         preferences: { rice: '飯少', flavors: ['不要滷汁'] },
         lastOrder: {
-          menuId: 'grilled-mackerel',
-          name: '挪威鹽烤鯖魚木盒',
+          menuId: 'shaorou',
+          name: '燒肉飯',
           rice: '飯少',
           flavors: ['不要滷汁'],
           addons: []
@@ -321,31 +397,31 @@ function createInitialDb() {
           {
             id: 'A15',
             createdAt: daysAgoIso(2),
-            total: 245,
+            total: 230,
             payLabel: 'LINE Pay 已付',
             items: [
-              { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 125, rice: '飯少', flavors: ['不要滷汁'], addons: [] },
-              { menuId: 'sousvide-chicken', name: '舒肥香草嫩雞胸木盒', qty: 1, unitPrice: 120, rice: '飯少', flavors: ['不要滷汁'], addons: [] }
+              { menuId: 'shaorou', name: '燒肉飯', qty: 1, unitPrice: 120, rice: '飯少', flavors: ['不要滷汁'], addons: [] },
+              { menuId: 'fish-nuggets', name: '土魠魚塊飯', qty: 1, unitPrice: 110, rice: '飯少', flavors: ['不要滷汁'], addons: [] }
             ]
           },
           {
             id: 'A10',
             createdAt: daysAgoIso(5),
-            total: 275,
+            total: 225,
             payLabel: 'LINE Pay 已付',
             items: [
-              { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 150, rice: '飯少', flavors: ['不要滷汁'], addons: ['主廚例湯'] },
-              { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 125, rice: '飯少', flavors: ['不要滷汁'], addons: [] }
+              { menuId: 'shaorou', name: '燒肉飯', qty: 1, unitPrice: 140, rice: '飯少', flavors: ['不要滷汁'], addons: ['單點青菜'] },
+              { menuId: 'veggie-rice', name: '菜飯', qty: 1, unitPrice: 85, rice: '飯少', flavors: ['不要滷汁'], addons: [] }
             ]
           },
           {
             id: 'A04',
             createdAt: daysAgoIso(9),
-            total: 235,
+            total: 230,
             payLabel: 'LINE Pay 已付',
             items: [
-              { menuId: 'grilled-mackerel', name: '挪威鹽烤鯖魚木盒', qty: 1, unitPrice: 125, rice: '飯少', flavors: ['不要滷汁'], addons: [] },
-              { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: [], addons: [] }
+              { menuId: 'shaorou', name: '燒肉飯', qty: 1, unitPrice: 120, rice: '飯少', flavors: ['不要滷汁'], addons: [] },
+              { menuId: 'lemon-chicken', name: '檸檬雞柳飯', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: [], addons: [] }
             ]
           }
         ]
@@ -362,29 +438,30 @@ function createInitialDb() {
         preferences: { rice: '正常飯量', flavors: ['加辣菜脯', '主菜分裝'] },
         lastOrder: {
           menuId: 'pork-chop',
-          name: '招牌黃金滷排骨木盒',
+          name: '排骨飯',
           rice: '正常飯量',
           flavors: ['加辣菜脯'],
-          addons: ['香Q滷蛋']
+          addons: []
         },
         orderHistory: [
           {
             id: 'A02',
             createdAt: daysAgoIso(18),
-            total: 250,
+            total: 285,
             payLabel: 'LINE Pay 已付',
             items: [
-              { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 2, unitPrice: 125, rice: '正常飯量', flavors: ['加辣菜脯'], addons: ['香Q滷蛋'] }
+              { menuId: 'pork-chop', name: '排骨飯', qty: 2, unitPrice: 110, rice: '正常飯量', flavors: ['加辣菜脯'], addons: [] },
+              { menuId: 'pork-chop', name: '排骨飯', qty: 1, unitPrice: 65, rice: '正常飯量', flavors: [], addons: ['單點排骨'] }
             ]
           },
           {
             id: 'A01',
             createdAt: daysAgoIso(25),
-            total: 235,
+            total: 220,
             payLabel: '到店已收款',
             items: [
-              { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 120, rice: '正常飯量', flavors: ['主菜分裝'], addons: [] },
-              { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 1, unitPrice: 115, rice: '正常飯量', flavors: ['加辣菜脯'], addons: [] }
+              { menuId: 'pork-chop', name: '排骨飯', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: ['主菜分裝'], addons: [] },
+              { menuId: 'kongrou', name: '控肉飯', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: ['加辣菜脯'], addons: [] }
             ]
           }
         ]
@@ -400,29 +477,30 @@ function createInitialDb() {
         preferences: { rice: '免費加飯', flavors: [] },
         lastOrder: {
           menuId: 'pork-chop',
-          name: '招牌黃金滷排骨木盒',
+          name: '排骨飯',
           rice: '免費加飯',
           flavors: [],
-          addons: ['香Q滷蛋']
+          addons: []
         },
         orderHistory: [
           {
             id: 'A18',
             createdAt: new Date(Date.now() - 360000).toISOString(),
-            total: 240,
+            total: 230,
             payLabel: 'LINE Pay 已付',
             items: [
-              { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 125, rice: '免費加飯', flavors: [], addons: ['香Q滷蛋'] },
-              { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 1, unitPrice: 115, rice: '正常飯量', flavors: ['不要滷汁'], addons: [] }
+              { menuId: 'pork-chop', name: '排骨飯', qty: 1, unitPrice: 110, rice: '免費加飯', flavors: [], addons: [] },
+              { menuId: 'shaorou', name: '燒肉飯', qty: 1, unitPrice: 120, rice: '正常飯量', flavors: ['不要滷汁'], addons: [] }
             ]
           },
           {
             id: 'A11',
             createdAt: daysAgoIso(3),
-            total: 230,
+            total: 240,
             payLabel: 'LINE Pay 已付',
             items: [
-              { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 2, unitPrice: 115, rice: '免費加飯', flavors: [], addons: [] }
+              { menuId: 'pork-fried-rice', name: '排骨蛋炒飯', qty: 1, unitPrice: 130, rice: '正常飯量', flavors: [], addons: [] },
+              { menuId: 'braised-leg', name: '滷雞腿飯', qty: 1, unitPrice: 110, rice: '免費加飯', flavors: [], addons: [] }
             ]
           }
         ]
@@ -437,8 +515,8 @@ function createInitialDb() {
         lineUserId: '',
         preferences: { rice: '正常飯量', flavors: [] },
         lastOrder: {
-          menuId: 'crispy-chicken',
-          name: '脆皮椒鹽大雞腿木盒',
+          menuId: 'fried-leg',
+          name: '炸雞腿飯',
           rice: '免費加飯',
           flavors: ['加辣菜脯'],
           addons: []
@@ -447,28 +525,28 @@ function createInitialDb() {
           {
             id: 'A19',
             createdAt: new Date().toISOString(),
-            total: 230,
+            total: 240,
             payLabel: '到店付款',
             items: [
-              { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
-              { menuId: 'braised-thigh', name: '醬燒去骨雞腿排木盒', qty: 1, unitPrice: 100, rice: '正常飯量', flavors: [], addons: [] }
+              { menuId: 'fried-leg', name: '炸雞腿飯', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [] },
+              { menuId: 'fish-nuggets', name: '土魠魚塊飯', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: [], addons: [] }
             ]
           }
         ]
       }
     },
     pollOptions: [
-      { id: 'tomato-egg', name: '番茄滑蛋', votes: 46 },
-      { id: 'garlic-cabbage', name: '蒜炒脆高麗菜', votes: 41 },
-      { id: 'mapo-tofu', name: '家常麻婆豆腐', votes: 32 },
-      { id: 'braised-cabbage', name: '開陽滷白菜', votes: 25 },
-      { id: 'vermicelli', name: '螞蟻上樹冬粉', votes: 21 },
-      { id: 'salted-egg-melon', name: '金沙鹹蛋苦瓜', votes: 16 }
+      { id: 'tofu-strips', name: '涼拌香芹豆干絲', votes: 52 },
+      { id: 'garlic-cabbage', name: '清炒脆高麗菜', votes: 48 },
+      { id: 'zucchini-stir', name: '家常炒絲瓜／櫛瓜', votes: 36 },
+      { id: 'tomato-egg', name: '番茄滑蛋', votes: 33 },
+      { id: 'mapo-tofu', name: '香辣麻婆豆腐', votes: 24 },
+      { id: 'bok-choy', name: '蒜炒青江菜', votes: 19 }
     ],
     sourceStats: {
-      'LINE官方帳號選單': 31,
-      'Google搜尋/地圖': 24,
-      '巷口立牌掃碼': 17
+      'LINE官方帳號選單': 34,
+      'Google搜尋/地圖': 26,
+      '119巷口立牌掃碼': 19
     },
     orderSeq: 20,
     orders: [
@@ -479,19 +557,19 @@ function createInitialDb() {
         customerName: '張先生',
         phone: '0922418409',
         phoneTail: '409',
-        source: '巷口立牌掃碼',
+        source: '119巷口立牌掃碼',
         payMethod: 'cash',
         payLabel: '到店付款',
         paymentStatus: 'unpaid_pickup',
         lineNotified: false,
-        total: 230,
+        total: 240,
         earnedPoints: 2,
         usedRewards: 0,
         pointsCredited: false,
         status: 'received',
         items: [
-          { menuId: 'crispy-chicken', name: '脆皮椒鹽大雞腿木盒', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [], isReward: false },
-          { menuId: 'braised-thigh', name: '醬燒去骨雞腿排木盒', qty: 1, unitPrice: 100, rice: '正常飯量', flavors: [], addons: [], isReward: false }
+          { menuId: 'fried-leg', name: '炸雞腿飯', qty: 1, unitPrice: 130, rice: '免費加飯', flavors: ['加辣菜脯'], addons: [], isReward: false },
+          { menuId: 'fish-nuggets', name: '土魠魚塊飯', qty: 1, unitPrice: 110, rice: '正常飯量', flavors: [], addons: [], isReward: false }
         ]
       },
       {
@@ -506,14 +584,14 @@ function createInitialDb() {
         payLabel: 'LINE Pay 已付',
         paymentStatus: 'paid',
         lineNotified: true,
-        total: 240,
+        total: 230,
         earnedPoints: 2,
         usedRewards: 0,
         pointsCredited: true,
         status: 'ready',
         items: [
-          { menuId: 'pork-chop', name: '招牌黃金滷排骨木盒', qty: 1, unitPrice: 125, rice: '免費加飯', flavors: [], addons: ['香Q滷蛋'], isReward: false },
-          { menuId: 'braised-pork', name: '古早味秘製控肉木盒', qty: 1, unitPrice: 115, rice: '正常飯量', flavors: ['不要滷汁'], addons: [], isReward: false }
+          { menuId: 'pork-chop', name: '排骨飯', qty: 1, unitPrice: 110, rice: '免費加飯', flavors: [], addons: [], isReward: false },
+          { menuId: 'shaorou', name: '燒肉飯', qty: 1, unitPrice: 120, rice: '正常飯量', flavors: ['不要滷汁'], addons: [], isReward: false }
         ]
       }
     ]
@@ -534,9 +612,9 @@ function computeAnalytics(db) {
     '加辣菜脯': 0,
     '不要滷汁': 0,
     '主菜分裝': 0,
-    '加購：香Q滷蛋': 0,
-    '加購：古早味紅茶': 0,
-    '加購：主廚例湯': 0
+    '加購：單點青菜': 0,
+    '加購：單點排骨': 0,
+    '加購：單點白飯': 0
   };
 
   let totalOrdersCount = 0;
@@ -586,8 +664,8 @@ function computeAnalytics(db) {
         }
         for (const ad of (it.addons || [])) {
           const key = `加購：${ad}`;
-          if (flavorCounts[key] !== undefined) flavorCounts[key] += q;
-          perMemberHabits[`常配${ad}`] = (perMemberHabits[`常配${ad}`] || 0) + q;
+          flavorCounts[key] = (flavorCounts[key] || 0) + q;
+          perMemberHabits[ad] = (perMemberHabits[ad] || 0) + q;
         }
       }
     }
@@ -598,7 +676,6 @@ function computeAnalytics(db) {
     const isDormant = orderCount >= 2 && daysSince >= 14;
     if (isDormant) dormantCount += 1;
 
-    // Favorite dish
     let favMenuId = '';
     let favCount = 0;
     let memberBentoTotal = 0;
@@ -612,7 +689,6 @@ function computeAnalytics(db) {
     const favMenuObj = db.menu.find(m => m.id === favMenuId);
     const favPct = memberBentoTotal > 0 ? Math.round((favCount / memberBentoTotal) * 100) : 0;
 
-    // Habit tags (combine saved preferences + top ordered habits)
     const habitSet = new Set();
     if (c.preferences?.rice && c.preferences.rice !== '正常飯量') {
       habitSet.add(c.preferences.rice);
@@ -695,7 +771,7 @@ function loadDb() {
   try {
     if (fs.existsSync(DB_PATH)) {
       const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
-      if (parsed.schemaVersion === 3) return parsed;
+      if (parsed.schemaVersion === 5) return parsed;
     }
   } catch (err) {
     console.error('Failed loading DB, creating fresh copy:', err);
@@ -825,6 +901,7 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon'
 };
@@ -845,7 +922,7 @@ function renderLinePaySandboxHtml(order, transactionId) {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LINE Pay 付款授權｜日和木盒便當</title>
+  <title>LINE Pay 付款授權｜政大排骨王</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; }
     body { background: #f4f6f8; color: #1e293b; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -896,7 +973,6 @@ const server = http.createServer(async (req, res) => {
     const parsedUrl = new URL(req.url, 'http://localhost');
     const pathname = parsedUrl.pathname;
 
-    // 1. SSE Endpoint
     if (req.method === 'GET' && pathname === '/api/events') {
       res.writeHead(200, {
         'Content-Type': 'text/event-stream',
@@ -909,7 +985,6 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // 2. Vector SVG QR Code Endpoint
     if (req.method === 'GET' && pathname === '/api/qrcode') {
       const targetText = parsedUrl.searchParams.get('text') || getRequestOrigin(req);
       const svg = await QRCode.toString(targetText, {
@@ -925,7 +1000,6 @@ const server = http.createServer(async (req, res) => {
       return res.end(svg);
     }
 
-    // 3. Customer Bootstrap
     if (req.method === 'GET' && pathname === '/api/bootstrap') {
       const phone = normalizePhone(parsedUrl.searchParams.get('phone') || '');
       const srcParam = parsedUrl.searchParams.get('src') || '';
@@ -947,7 +1021,6 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 4. Lookup Customer Profile & Order History
     if (req.method === 'GET' && pathname === '/api/customer') {
       const phone = normalizePhone(parsedUrl.searchParams.get('phone') || '');
       const customer = phone && db.customers[phone] ? db.customers[phone] : {
@@ -965,7 +1038,6 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { customer });
     }
 
-    // 5. Save Member Dietary Preferences
     if (req.method === 'POST' && pathname === '/api/customer/preferences') {
       const body = await readJsonBody(req);
       const phone = normalizePhone(body.phone || '');
@@ -982,7 +1054,6 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, customer: cust });
     }
 
-    // 6. Bind / 1-Tap Login with LINE Account
     if (req.method === 'POST' && pathname === '/api/line/bind') {
       const body = await readJsonBody(req);
       const phone = normalizePhone(body.phone || '') || '0912558829';
@@ -1003,7 +1074,6 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 7. Send OTP (Member Login & Cash Verification)
     if (req.method === 'POST' && pathname === '/api/otp/send') {
       const body = await readJsonBody(req);
       const phone = normalizePhone(body.phone);
@@ -1019,7 +1089,6 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 8. Verify OTP (Completes Member Login)
     if (req.method === 'POST' && pathname === '/api/otp/verify') {
       const body = await readJsonBody(req);
       const phone = normalizePhone(body.phone);
@@ -1038,7 +1107,6 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, customer: cust });
     }
 
-    // 9. Create Order
     if (req.method === 'POST' && pathname === '/api/orders') {
       const body = await readJsonBody(req);
       const phone = normalizePhone(body.phone);
@@ -1069,8 +1137,6 @@ const server = http.createServer(async (req, res) => {
       let totalAmount = 0;
       const validatedItems = [];
 
-      const ADDON_PRICES = { '香Q滷蛋': 15, '古早味紅茶': 20, '主廚例湯': 25 };
-
       for (const item of rawItems) {
         const menuObj = db.menu.find(m => m.id === item.menuId);
         if (!menuObj) return sendJson(res, 400, { error: '部分餐點不存在，請重新整理頁面' });
@@ -1100,7 +1166,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (usedRewards > 0 && cust.points < usedRewards * 10) {
-        return sendJson(res, 400, { error: '目前集點數不足以兌換免費排骨便當' });
+        return sendJson(res, 400, { error: '目前集點數不足以兌換免費排骨飯' });
       }
 
       if (payMethod === 'cash' && (totalBentos >= 3 || totalAmount >= 350)) {
@@ -1255,7 +1321,6 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 10. Built-in LINE Pay Sandbox Screen
     if (req.method === 'GET' && pathname === '/linepay-sandbox') {
       const orderId = parsedUrl.searchParams.get('orderId') || '';
       const txId = parsedUrl.searchParams.get('transactionId') || '';
@@ -1268,7 +1333,6 @@ const server = http.createServer(async (req, res) => {
       return res.end(renderLinePaySandboxHtml(order, txId));
     }
 
-    // 11. LINE Pay Confirm Callback
     if (req.method === 'GET' && pathname === '/api/linepay/confirm') {
       const orderId = parsedUrl.searchParams.get('orderId') || '';
       const transactionId = parsedUrl.searchParams.get('transactionId') || '';
@@ -1322,7 +1386,6 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
 
-    // 12. Get Single Order Status
     if (req.method === 'GET' && pathname.startsWith('/api/orders/')) {
       const id = decodeURIComponent(pathname.slice('/api/orders/'.length));
       const order = db.orders.find(o => o.id === id);
@@ -1331,7 +1394,6 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { order, customer: cust });
     }
 
-    // 13. Side Dish Wish Poll Vote
     if (req.method === 'POST' && pathname === '/api/poll/vote') {
       const body = await readJsonBody(req);
       const phone = normalizePhone(body.phone || '');
@@ -1363,7 +1425,6 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 14. Kitchen State (Includes Full Member CRM & Preference Analytics!)
     if (req.method === 'GET' && pathname === '/api/kitchen/state') {
       const visibleOrders = db.orders.filter(o => o.status !== 'pending_payment');
       return sendJson(res, 200, {
@@ -1390,7 +1451,6 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 15. Kitchen Send Dormant Member Care Coupon Push
     if (req.method === 'POST' && pathname.startsWith('/api/kitchen/members/') && pathname.endsWith('/nudge')) {
       const parts = pathname.split('/');
       const phone = normalizePhone(decodeURIComponent(parts[4]));
@@ -1403,7 +1463,6 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, pushRes });
     }
 
-    // 16. Kitchen Advance Order Status
     if (req.method === 'POST' && pathname.startsWith('/api/kitchen/orders/') && pathname.endsWith('/advance')) {
       const parts = pathname.split('/');
       const orderId = decodeURIComponent(parts[4]);
@@ -1445,7 +1504,6 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, order, linePushResult });
     }
 
-    // 17. Kitchen Toggle Menu Sold-Out
     if (req.method === 'POST' && pathname.startsWith('/api/kitchen/menu/') && pathname.endsWith('/toggle')) {
       const parts = pathname.split('/');
       const menuId = decodeURIComponent(parts[4]);
@@ -1458,7 +1516,6 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, item });
     }
 
-    // 18. Kitchen Update Settings
     if (req.method === 'POST' && pathname === '/api/kitchen/settings') {
       const body = await readJsonBody(req);
       if (body.slotCapacity !== undefined) {
@@ -1496,7 +1553,6 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 19. Static Files Serving
     let relPath = pathname === '/' ? '/index.html' : pathname;
     const safePath = path.normalize(relPath).replace(/^(\.\.[/\\])+/, '');
     const filePath = path.join(PUBLIC_DIR, safePath);
@@ -1519,5 +1575,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Hiyori Alley Bento iOrder server running at http://localhost:${PORT}`);
+  console.log(`NCCU Pork King iOrder server running at http://localhost:${PORT}`);
 });
