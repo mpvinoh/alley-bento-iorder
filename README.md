@@ -1,9 +1,9 @@
 # 政大排骨王｜iOrder 巷弄便當線上訂餐與 LINE 官方帳號快取系統
 
 - 📱 **顧客線上點餐網址**：https://mpvinoh.github.io/alley-bento-iorder/
-- 📟 **店家接單與會員 CRM 後台**：https://mpvinoh.github.io/alley-bento-iorder/kitchen.html
+- 📟 **門市 POS・自動出單與會員 CRM 後台**：https://mpvinoh.github.io/alley-bento-iorder/kitchen.html
 
-專為 **政大排骨王（台北市文山區指南路二段 119 巷 8 號）** 量身打造的智慧線上預訂快取系統，完整收錄店內 12 道招牌便當／炒飯與單點加菜價目表，採用**「公開搜尋網頁 ＋ LINE 官方帳號（LIFF 選單與推播通知）」雙入口共用架構**，並內建 **LINE Pay Online API v3**、**會員飲食偏好記憶**與**後台購買偏好 CRM 數據分析**。
+專為 **政大排骨王（台北市文山區指南路二段 119 巷 8 號）** 量身打造的門市 POS 與線上預訂二合一系統，完整收錄店內 12 道招牌便當／炒飯與單點加菜價目表。支援 **「現場 3 秒快速點單 POS（#A 流水號）＋ 網路預訂自動匯流（#W 流水號）」共用同一台 80mm 熱感應出單機自動吐單**（相容 Windows `--kiosk-printing` 靜默列印、Android `RawBT` 區網/藍牙/USB 直連與 Chrome `WebUSB` 錢箱彈開指令），並內建 **一鍵日結對帳單**、**LINE Pay Online API v3** 與 **會員飲食偏好 CRM 分析**。
 
 ## 菜單與價目表（同步內建於資料庫）
 

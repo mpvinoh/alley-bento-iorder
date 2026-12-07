@@ -1,10 +1,10 @@
 /**
  * Hybrid Cloud / Static Mode Adapter (GitHub Pages + Node.js Seamless Dual-Mode)
- * Synced with 政大排骨王 (NCCU Pork King) Official 12-Item Menu & Price Database (schemaVersion 5)
+ * Synced with 政大排骨王 (NCCU Pork King) Official 12-Item Menu, Counter POS & Receipt Engine (schemaVersion 6)
  */
 (() => {
-  const DB_KEY = 'porkking_shared_db_v5';
-  const CHANNEL_NAME = 'porkking_realtime_bus_v5';
+  const DB_KEY = 'porkking_shared_db_v6';
+  const CHANNEL_NAME = 'porkking_realtime_bus_v6';
   const isStaticHost =
     window.location.hostname.endsWith('github.io') ||
     window.location.protocol === 'file:';
@@ -56,7 +56,7 @@
 
   function createSeedDb() {
     return {
-      schemaVersion: 5,
+      schemaVersion: 6,
       storeId: 'nccu-porkking-01',
       store: {
         name: '政大排骨王',
@@ -66,6 +66,7 @@
         hours: '週一至週五 10:00–13:00、16:00–19:00｜週六 10:00–13:00（週日公休）',
         dailySideDishes: '涼拌豆干絲、清炒高麗菜、季節鮮蔬、附香腸片與半顆滷蛋',
         slotCapacity: 10,
+        onlinePaused: false,
         freeRewardMenuId: 'pork-chop',
         freeRewardName: '排骨飯',
         alleyHint: '由政大指南路二段轉入 119 巷步行約 30 秒，8 號即達政大排骨王。'
@@ -428,6 +429,7 @@
         { id: 'bok-choy', name: '蒜炒青江菜', votes: 19 }
       ],
       sourceStats: {
+        '門市櫃檯POS': 42,
         'LINE官方帳號選單': 34,
         'Google搜尋/地圖': 26,
         '119巷口立牌掃碼': 19
@@ -435,9 +437,38 @@
       lineOaStatus: { liffId: '', addFriendUrl: '', pushConfigured: false },
       linePayStatus: { configured: false, env: 'sandbox', channelIdMasked: '' },
       orderSeq: 20,
+      posSeq: 26,
       orders: [
         {
-          id: 'A19',
+          id: 'A25',
+          orderChannel: 'pos',
+          dineType: '現場外帶',
+          createdAt: new Date(Date.now() - 120000).toISOString(),
+          slot: '現場現做',
+          customerName: '現場外帶客',
+          phone: '',
+          phoneTail: '現場',
+          source: '門市櫃檯POS',
+          payMethod: 'cash',
+          payLabel: '現場現金已收',
+          paymentStatus: 'paid',
+          cashReceived: 500,
+          changeAmount: 270,
+          lineNotified: false,
+          total: 230,
+          earnedPoints: 0,
+          usedRewards: 0,
+          pointsCredited: true,
+          status: 'received',
+          items: [
+            { menuId: 'pork-chop', name: '排骨飯', qty: 1, unitPrice: 110, rice: '飯少', flavors: ['加辣菜脯'], addons: [], isReward: false },
+            { menuId: 'shaorou', name: '燒肉飯', qty: 1, unitPrice: 120, rice: '正常飯量', flavors: [], addons: [], isReward: false }
+          ]
+        },
+        {
+          id: 'W19',
+          orderChannel: 'online',
+          dineType: '網路預訂',
           createdAt: new Date().toISOString(),
           slot: '12:10–12:20',
           customerName: '張先生',
@@ -459,7 +490,9 @@
           ]
         },
         {
-          id: 'A18',
+          id: 'W18',
+          orderChannel: 'online',
+          dineType: '網路預訂',
           createdAt: new Date(Date.now() - 360000).toISOString(),
           slot: '12:00–12:10',
           customerName: '許同學',
@@ -641,7 +674,7 @@
       const raw = localStorage.getItem(DB_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed.schemaVersion === 5) return parsed;
+        if (parsed.schemaVersion === 6) return parsed;
       }
     } catch (_) {}
     const fresh = createSeedDb();
@@ -791,6 +824,9 @@
     }
 
     if (method === 'POST' && route === '/api/orders') {
+      if (db.store.onlinePaused) {
+        return makeJsonResponse(400, { error: '目前店內現場排隊滿載，暫停線上預訂，歡迎直接至 119 巷 8 號現場點餐或稍後再試！' });
+      }
       const phone = normPhone(body.phone);
       const customerName = String(body.customerName || '').trim() || '貴賓';
       const payMethod = body.payMethod === 'cash' ? 'cash' : 'linepay';
@@ -842,7 +878,7 @@
         db.timeSlots.find(s => s.booked + totalBentos <= db.store.slotCapacity) ||
         db.timeSlots[db.timeSlots.length - 1];
 
-      const orderId = 'A' + (db.orderSeq++);
+      const orderId = 'W' + (db.orderSeq++);
       const firstItem = validatedItems.find(i => !i.isReward) || validatedItems[0];
       if (firstItem) {
         const bm = db.menu.find(m => m.id === firstItem.menuId);
@@ -851,7 +887,8 @@
 
       if (payMethod === 'linepay' && totalAmount > 0) {
         const order = {
-          id: orderId, createdAt: new Date().toISOString(), slot: slotObj.label, totalBentos,
+          id: orderId, orderChannel: 'online', dineType: '網路預訂',
+          createdAt: new Date().toISOString(), slot: slotObj.label, totalBentos,
           customerName, phone, phoneTail: phone.slice(-3), source,
           payMethod: 'linepay', payLabel: 'LINE Pay 付款中', paymentStatus: 'pending',
           lineNotified: false, total: totalAmount, earnedPoints: paidBentos, usedRewards,
@@ -874,7 +911,8 @@
       if (isZeroPaid && paidBentos > 0) cust.points += paidBentos;
 
       const order = {
-        id: orderId, createdAt: new Date().toISOString(), slot: slotObj.label, totalBentos,
+        id: orderId, orderChannel: 'online', dineType: '網路預訂',
+        createdAt: new Date().toISOString(), slot: slotObj.label, totalBentos,
         customerName, phone, phoneTail: phone.slice(-3), source,
         payMethod: isZeroPaid ? 'reward' : 'cash',
         payLabel: isZeroPaid ? '集點全額兌換' : '到店付款',
@@ -885,7 +923,7 @@
       db.orders.unshift(order);
       recordOrderToMemberHistory(cust, order);
       saveDb(db);
-      emitLocalSse('order_created', { orderId });
+      emitLocalSse('order_created', { orderId, orderChannel: 'online' });
       return makeJsonResponse(200, { ok: true, paymentRequired: false, order, customer: cust });
     }
 
@@ -993,8 +1031,112 @@
       return makeJsonResponse(200, { ok: true, item });
     }
 
+    if (method === 'POST' && route === '/api/kitchen/pos/orders') {
+      const dineType = ['現場外帶', '現場內用', '電話自取'].includes(body.dineType) ? body.dineType : '現場外帶';
+      const payMethod = body.payMethod === 'linepay' ? 'linepay' : 'cash';
+      const phone = normPhone(body.phone || '');
+      const rawItems = Array.isArray(body.items) ? body.items : [];
+
+      if (rawItems.length === 0) return makeJsonResponse(400, { error: '請先點選至少一樣餐點' });
+
+      let totalBentos = 0;
+      let totalAmount = 0;
+      const validatedItems = [];
+
+      for (const item of rawItems) {
+        const qty = Math.max(1, Math.min(50, Number(item.qty) || 1));
+        if (item.isStandaloneAddon && ADDON_PRICES[item.addonName]) {
+          const unitPrice = ADDON_PRICES[item.addonName];
+          totalAmount += unitPrice * qty;
+          validatedItems.push({
+            menuId: `addon:${item.addonName}`,
+            name: item.addonName,
+            qty,
+            unitPrice,
+            rice: '單點無飯',
+            flavors: Array.isArray(item.flavors) ? item.flavors : [],
+            addons: [],
+            isReward: false,
+            isStandaloneAddon: true
+          });
+        } else {
+          const menuObj = db.menu.find(m => m.id === item.menuId);
+          if (!menuObj) return makeJsonResponse(400, { error: '部分餐點不存在' });
+          if (menuObj.soldOut) return makeJsonResponse(400, { error: `「${menuObj.name}」目前已設為售完` });
+
+          const addons = Array.isArray(item.addons) ? item.addons.filter(a => ADDON_PRICES[a]) : [];
+          const addonSum = addons.reduce((s, a) => s + ADDON_PRICES[a], 0);
+          const unitPrice = menuObj.price + addonSum;
+          totalBentos += qty;
+          totalAmount += unitPrice * qty;
+
+          validatedItems.push({
+            menuId: menuObj.id,
+            name: menuObj.name,
+            qty,
+            unitPrice,
+            rice: item.rice || '正常飯量',
+            flavors: Array.isArray(item.flavors) ? item.flavors : [],
+            addons,
+            isReward: false
+          });
+        }
+      }
+
+      if (!db.posSeq) db.posSeq = 26;
+      const orderId = 'A' + (db.posSeq++);
+      const cashReceived = payMethod === 'cash'
+        ? Math.max(totalAmount, Number(body.cashReceived) || totalAmount)
+        : totalAmount;
+      const changeAmount = payMethod === 'cash' ? Math.max(0, cashReceived - totalAmount) : 0;
+
+      let cust = null;
+      if (phone.length >= 9) {
+        cust = ensureCust(db, phone, body.customerName || '');
+      }
+      const customerName = String(body.customerName || '').trim() || (cust ? cust.name : `${dineType}客`);
+      const phoneTail = phone.length >= 3 ? phone.slice(-3) : '現場';
+
+      const order = {
+        id: orderId,
+        orderChannel: 'pos',
+        dineType,
+        createdAt: new Date().toISOString(),
+        slot: dineType === '電話自取' ? '電話約定快取' : '現場現做',
+        totalBentos,
+        customerName,
+        phone,
+        phoneTail,
+        source: '門市櫃檯POS',
+        payMethod,
+        payLabel: payMethod === 'linepay' ? '現場 LINE Pay 已收' : '現場現金已收',
+        paymentStatus: 'paid',
+        cashReceived,
+        changeAmount,
+        lineNotified: false,
+        total: totalAmount,
+        earnedPoints: cust ? totalBentos : 0,
+        usedRewards: 0,
+        pointsCredited: true,
+        status: 'received',
+        items: validatedItems
+      };
+
+      if (cust) {
+        if (totalBentos > 0) cust.points += totalBentos;
+        recordOrderToMemberHistory(cust, order);
+      }
+
+      db.orders.unshift(order);
+      db.sourceStats['門市櫃檯POS'] = (db.sourceStats['門市櫃檯POS'] || 0) + 1;
+      saveDb(db);
+      emitLocalSse('order_created', { orderId: order.id, orderChannel: 'pos' });
+      return makeJsonResponse(200, { ok: true, order, customer: cust });
+    }
+
     if (method === 'POST' && route === '/api/kitchen/settings') {
       if (body.slotCapacity !== undefined) db.store.slotCapacity = Number(body.slotCapacity) || 10;
+      if (typeof body.onlinePaused === 'boolean') db.store.onlinePaused = body.onlinePaused;
       if (body.dailySideDishes) db.store.dailySideDishes = body.dailySideDishes;
       if (body.resetSlots) db.timeSlots.forEach(s => { s.booked = 0; });
       if (typeof body.lineLiffId === 'string') db.lineOaStatus.liffId = body.lineLiffId.trim();
@@ -1034,7 +1176,7 @@
       if (slotObj) slotObj.booked += (order.totalBentos || 1);
       db.sourceStats[order.source] = (db.sourceStats[order.source] || 0) + 1;
       saveDb(db);
-      emitLocalSse('order_created', { orderId: order.id });
+      emitLocalSse('order_created', { orderId: order.id, orderChannel: 'online' });
     }
     return order;
   };
