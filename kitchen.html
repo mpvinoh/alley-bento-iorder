@@ -3,44 +3,140 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>店家接單後台｜政大排骨王</title>
+  <title>門市 POS 與接單中樞｜政大排骨王</title>
   <link rel="stylesheet" href="./index.css" />
 </head>
 <body>
 
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
+  <!-- Hidden 80mm Thermal Print Stage for Native / Kiosk Silent Printing -->
+  <div id="thermal-print-stage" aria-hidden="true"></div>
+
   <header class="site-header">
-    <div class="header-inner" style="max-width:1080px;">
+    <div class="header-inner" style="max-width:1120px;flex-wrap:wrap;">
       <div class="brand-block">
-        <h1>📟 政大排骨王・廚房接單與會員後台</h1>
+        <h1>📟 政大排骨王・門市 POS 與接單中樞</h1>
         <div class="status-line">
-          <span class="live-dot"></span>
-          <span id="kds-live-summary">即時連線同步中</span>
+          <span class="live-dot" id="kds-live-dot"></span>
+          <span id="kds-live-summary">現場 POS ＋ 網路訂單即時匯流中</span>
         </div>
       </div>
 
-      <div class="header-actions">
+      <div class="header-actions" style="flex-wrap:wrap;">
+        <button id="btn-open-printer-modal" class="pill-action has-reward" type="button">🖨️ 自動出單：開</button>
+        <button id="btn-open-zreport" class="pill-action" type="button">📊 今日日結單</button>
+        <button id="btn-toggle-pause" class="pill-action" type="button">🟢 線上接單中</button>
         <button id="btn-kds-sound" class="pill-action" type="button">🔔 提示音：開</button>
-        <a href="./index.html" class="pill-action" style="text-decoration:none;">📱 返回顧客點餐頁</a>
+        <a href="./index.html" class="pill-action" style="text-decoration:none;">📱 顧客點餐頁</a>
       </div>
     </div>
   </header>
 
-  <main class="kds-shell">
+  <main class="kds-shell" style="max-width:1120px;">
 
     <div style="margin-top:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
       <nav class="kds-tabs" aria-label="後台功能分頁">
-        <button type="button" class="kds-tab active" data-kds-tab="orders" id="tab-btn-orders">📋 即時接單看板</button>
+        <button type="button" class="kds-tab active" data-kds-tab="pos" id="tab-btn-pos">🏪 現場點單 POS</button>
+        <button type="button" class="kds-tab" data-kds-tab="orders" id="tab-btn-orders">📋 即時接單看板</button>
         <button type="button" class="kds-tab" data-kds-tab="menu" id="tab-btn-menu">🍱 12品項供應與產能</button>
         <button type="button" class="kds-tab" data-kds-tab="stats" id="tab-btn-stats">👥 會員與偏好分析</button>
         <button type="button" class="kds-tab" data-kds-tab="lineqr" id="tab-btn-lineqr">💬 LINE 整合與傳單 QR</button>
       </nav>
     </div>
 
+    <!-- TAB 0: 3-SECOND COUNTER POS REGISTER -->
+    <section id="kds-panel-pos">
+      <div class="pos-workspace">
+        <!-- Left: 12 Main Bentos + 6 Single Add-ons -->
+        <div class="pos-menu-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;" id="pos-dinetype-group">
+              <button type="button" class="choice-btn active" data-pos-dine="現場外帶" style="padding:8px 15px;">🥡 現場外帶</button>
+              <button type="button" class="choice-btn" data-pos-dine="現場內用" style="padding:8px 15px;">🍽️ 現場內用</button>
+              <button type="button" class="choice-btn" data-pos-dine="電話自取" style="padding:8px 15px;">📞 電話預訂</button>
+            </div>
+            <span style="font-size:0.78rem;color:var(--text-secondary);">點選主菜即入單・右側一指改飯量辣度</span>
+          </div>
+
+          <div id="pos-dish-grid" class="pos-dish-grid"></div>
+
+          <div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--border-soft);">
+            <div style="font-size:0.82rem;font-weight:700;color:var(--text-secondary);">➕ 單點加菜區（可單獨點選）</div>
+            <div id="pos-addon-grid" class="pos-addon-grid"></div>
+          </div>
+        </div>
+
+        <!-- Right: Live Ticket + 1-Tap Modifiers + Foolproof Change Calculator -->
+        <div class="pos-register-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div>
+              <h2 style="font-size:1.05rem;font-weight:800;" id="pos-ticket-heading">🧾 現場外帶・新點單</h2>
+              <div style="font-size:0.76rem;color:var(--text-secondary);">結帳後自動編入廚房流水號並驅動出單機</div>
+            </div>
+            <button type="button" id="btn-pos-clear" class="pill-action" style="padding:6px 12px;font-size:0.78rem;">清空</button>
+          </div>
+
+          <div id="pos-cart-list" class="pos-cart-list"></div>
+
+          <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-soft);">
+            <input id="pos-member-phone" class="input-clean" style="padding:9px 12px;font-size:0.84rem;" type="tel" placeholder="📱 熟客手機累點（選填，例 0912558829）" />
+          </div>
+
+          <div style="margin-top:12px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button type="button" class="choice-btn active" data-pos-pay="cash" id="pos-pay-cash" style="padding:9px 10px;">💵 現場收現</button>
+              <button type="button" class="choice-btn" data-pos-pay="linepay" id="pos-pay-linepay" style="padding:9px 10px;">💚 現場 LINE Pay</button>
+            </div>
+
+            <div id="pos-cash-calc-wrap">
+              <div id="pos-cash-pills" class="pos-cash-pills"></div>
+            </div>
+
+            <div class="pos-change-box">
+              <div>
+                <div style="font-size:0.76rem;color:var(--text-secondary);font-weight:600;">應收總計</div>
+                <div style="font-size:1.45rem;font-weight:800;" id="pos-total-amount">NT$ 0</div>
+              </div>
+              <div style="text-align:right;" id="pos-change-display">
+                <div style="font-size:0.76rem;color:var(--text-secondary);font-weight:600;">應找零錢</div>
+                <div style="font-size:1.35rem;font-weight:800;color:var(--success);">NT$ 0</div>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" id="btn-pos-submit" class="btn-primary-full" style="margin-top:14px;padding:15px 18px;font-size:1rem;">
+            🖨️ 結帳入單並吐出廚房單
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom Quick Queue Strip so counter staff sees both POS & Online active orders without switching tabs -->
+      <div class="info-card" style="margin-top:18px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div>
+            <h3 style="font-size:0.98rem;font-weight:800;">🔥 廚房待出餐流水單快覽（門市現場 #A ＋ 網路預訂 #W 同步匯流）</h3>
+            <p style="font-size:0.78rem;color:var(--text-secondary);">網路新單進來會自動響鈴並直接出單，亦可在此一鍵補印或推進完成</p>
+          </div>
+          <button type="button" class="pill-action" id="btn-jump-full-kds" style="font-size:0.8rem;">查看完整看板 ➔</button>
+        </div>
+        <div id="pos-mini-queue" style="margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;"></div>
+      </div>
+    </section>
+
     <!-- TAB 1: LIVE ORDERS & 10-MIN GUARDRAILS -->
-    <section id="kds-panel-orders">
+    <section id="kds-panel-orders" class="hidden">
       <div id="kds-slot-strip" class="slot-strip"></div>
+
+      <div style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="choice-btn active" data-order-channel-filter="all" style="padding:7px 14px;">全部待出餐</button>
+          <button type="button" class="choice-btn" data-order-channel-filter="online" style="padding:7px 14px;">📱 網路預訂 (#W)</button>
+          <button type="button" class="choice-btn" data-order-channel-filter="pos" style="padding:7px 14px;">🏪 門市現場 (#A)</button>
+        </div>
+        <span style="font-size:0.8rem;color:var(--text-secondary);">每張訂單皆可點選「🖨️ 補印單據」重印 80mm 廚房＋取餐聯</span>
+      </div>
+
       <div id="kds-orders-grid" class="kds-orders-grid"></div>
       <div style="margin-top:24px;text-align:center;">
         <button id="btn-toggle-completed" type="button" class="pill-action">顯示已完成歷史訂單</button>
@@ -51,8 +147,8 @@
     <!-- TAB 2: 12-ITEM MENU SOLD-OUT & CAPACITY SETTINGS -->
     <section id="kds-panel-menu" class="hidden" style="margin-top:18px;display:grid;grid-template-columns:1fr;gap:18px;">
       <div class="info-card">
-        <h2 style="font-size:1.05rem;font-weight:700;">⚡ 12 道便當／炒飯供應狀態（一鍵售完同步）</h2>
-        <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">切換後，顧客手機首頁菜單圖示會在 1 秒內自動標記「售完」，避免超賣。</p>
+        <h2 style="font-size:1.05rem;font-weight:700;">⚡ 12 道便當／炒飯供應狀態（一鍵售完・現場 POS 與網路同步鎖定）</h2>
+        <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">切換後，顧客手機菜單與櫃檯 POS 按鈕會在 1 秒內同步標記「售完」，避免超賣。</p>
         <div id="kds-menu-toggles" class="kds-stock-grid"></div>
       </div>
 
@@ -62,6 +158,7 @@
           <div>
             <label style="display:block;font-size:0.84rem;font-weight:700;margin-bottom:6px;">每 10 分鐘線上接單上限（防尖峰爆單）</label>
             <select id="input-slot-cap" class="input-clean" style="max-width:240px;">
+              <option value="5">每 10 分鐘最多 5 個便當（初期安全試營運）</option>
               <option value="8">每 10 分鐘最多 8 個便當</option>
               <option value="10">每 10 分鐘最多 10 個便當</option>
               <option value="15">每 10 分鐘最多 15 個便當</option>
@@ -124,8 +221,8 @@
         </div>
 
         <div class="info-card">
-          <h2 style="font-size:1.05rem;font-weight:700;">📍 119 巷客源曝光管道統計</h2>
-          <p style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px;">比較 LINE 選單、Google 搜尋與 119 巷口立牌進單佔比</p>
+          <h2 style="font-size:1.05rem;font-weight:700;">📍 門市與線上進單管道統計</h2>
+          <p style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px;">比較門市櫃檯 POS、LINE 選單、Google 搜尋與 119 巷口立牌進單佔比</p>
           <div id="kds-source-list" style="margin-top:14px;display:grid;grid-template-columns:1fr;gap:10px;"></div>
         </div>
       </div>
@@ -248,6 +345,108 @@
     </section>
 
   </main>
+
+  <!-- MODAL 1: 80MM THERMAL RECEIPT PAPER SLIP PREVIEW & DIRECT DISPATCH -->
+  <div id="modal-receipt-preview" class="sheet-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="sheet-panel" style="max-width:420px;">
+      <div class="sheet-header">
+        <div>
+          <h3 style="font-size:1.05rem;font-weight:800;" id="receipt-modal-title">🖨️ 80mm 熱感應出單機吐單預覽</h3>
+          <div style="font-size:0.78rem;color:var(--text-secondary);">上半聯夾廚房打菜架・下半聯釘便當袋供顧客核對</div>
+        </div>
+        <button type="button" class="btn-close-circle" id="btn-close-receipt-modal">✕</button>
+      </div>
+
+      <div id="receipt-preview-container"></div>
+
+      <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button type="button" id="btn-trigger-browser-print" class="btn-primary-full" style="padding:11px 12px;font-size:0.86rem;">
+          🖨️ 系統／Kiosk 列印
+        </button>
+        <button type="button" id="btn-trigger-rawbt-print" class="pill-action" style="justify-content:center;padding:11px 12px;font-size:0.84rem;">
+          📱 RawBT 直連吐單
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: EXISTING THERMAL PRINTER CONNECTION SETUP -->
+  <div id="modal-printer-settings" class="sheet-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="sheet-panel" style="max-width:500px;">
+      <div class="sheet-header">
+        <div>
+          <h3 style="font-size:1.08rem;font-weight:800;">🖨️ 串接店內現有熱感應出單機設定</h3>
+          <div style="font-size:0.8rem;color:var(--text-secondary);">支援 80mm / 58mm 標準出單機，現場單與網路單共用同一台機器</div>
+        </div>
+        <button type="button" class="btn-close-circle" id="btn-close-printer-modal">✕</button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label style="display:block;font-size:0.84rem;font-weight:700;margin-bottom:6px;">選擇店內硬體連線方式</label>
+          <select id="select-printer-driver" class="input-clean">
+            <option value="preview">👀 畫面模擬吐單預覽（展示／無實體機測試用）</option>
+            <option value="kiosk">💻 Windows 觸控收銀機靜默直印 (Chrome --kiosk-printing)</option>
+            <option value="rawbt">📱 Android 平板 RawBT 直連（支援區網 IP 9100 / 藍牙 / USB）</option>
+            <option value="webusb">🔌 Chrome WebUSB 有線直連出單機（ESC/POS 原生指令）</option>
+          </select>
+        </div>
+
+        <div id="webusb-pair-row" class="hidden" style="padding:12px;border-radius:var(--radius-md);background:var(--bg-subtle);display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <span style="font-size:0.82rem;font-weight:600;" id="webusb-device-label">尚未配對 USB 出單機</span>
+          <button type="button" id="btn-pair-webusb" class="btn-redeem" style="padding:7px 14px;">配對 USB 出單機</button>
+        </div>
+
+        <label style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:var(--radius-md);background:var(--bg-page);border:1px solid var(--border-soft);cursor:pointer;">
+          <div>
+            <div style="font-size:0.88rem;font-weight:700;">網路新單進來「自動吐單」</div>
+            <div style="font-size:0.76rem;color:var(--text-secondary);">學生手機一下單，免店員動手即自動印出 #W 廚房單</div>
+          </div>
+          <input type="checkbox" id="chk-auto-print-online" checked style="width:20px;height:20px;accent-color:var(--brand);" />
+        </label>
+
+        <label style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:var(--radius-md);background:var(--bg-page);border:1px solid var(--border-soft);cursor:pointer;">
+          <div>
+            <div style="font-size:0.88rem;font-weight:700;">現場收現同步「自動彈開錢箱」</div>
+            <div style="font-size:0.76rem;color:var(--text-secondary);">透過出單機背後 RJ11 錢箱線發送 ESC/POS 開箱脈衝</div>
+          </div>
+          <input type="checkbox" id="chk-kick-drawer" checked style="width:20px;height:20px;accent-color:var(--brand);" />
+        </label>
+
+        <div style="padding:12px 14px;border-radius:var(--radius-md);background:var(--bg-subtle);font-size:0.78rem;color:var(--text-secondary);line-height:1.55;">
+          <strong style="color:var(--text-main);">💡 現場 0 成本無腦設定小抄：</strong><br />
+          • <strong>Windows 原有 POS 機</strong>：把出單機設為預設印表機，Chrome 捷徑目標加上 <code>--kiosk-printing</code>，選第 2 項即可 0.5 秒免按確認自動吐紙。<br />
+          • <strong>Android 平板接現有網路／USB 出單機</strong>：安裝免費 <code>RawBT</code> App 綁定印表機 IP 或 USB，選第 3 項即可自動切紙＋彈錢箱。
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:4px;">
+          <button type="button" id="btn-test-printer" class="pill-action" style="flex:1;justify-content:center;padding:12px;">🧪 印出 80mm 測試單</button>
+          <button type="button" id="btn-save-printer" class="btn-primary-full" style="flex:1;padding:12px;">儲存出單設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: DAILY Z-REPORT / CLOSING SETTLEMENT -->
+  <div id="modal-zreport" class="sheet-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="sheet-panel" style="max-width:480px;">
+      <div class="sheet-header">
+        <div>
+          <h3 style="font-size:1.08rem;font-weight:800;">📊 今日門市 ＋ 網路一鍵日結對帳單</h3>
+          <div style="font-size:0.78rem;color:var(--text-secondary);">自動彙整櫃檯現金抽屜、LINE Pay 與各主菜銷量</div>
+        </div>
+        <button type="button" class="btn-close-circle" id="btn-close-zreport">✕</button>
+      </div>
+
+      <div id="zreport-body"></div>
+
+      <div style="margin-top:16px;display:flex;gap:10px;">
+        <button type="button" id="btn-print-zreport" class="btn-primary-full" style="padding:13px;">
+          🖨️ 用 80mm 出單機印出日結單
+        </button>
+      </div>
+    </div>
+  </div>
 
   <script src="./api-fallback.js"></script>
   <script src="./kitchen.js"></script>

@@ -367,7 +367,14 @@
   function renderHeader() {
     document.getElementById('store-title').textContent = state.store.name;
     const earliest = getEarliestSlot(Math.max(1, getCartTotalBentos()));
-    document.getElementById('header-earliest-time').textContent = `${earliest.short} 取餐`;
+    const timeEl = document.getElementById('header-earliest-time');
+    if (state.store.onlinePaused) {
+      timeEl.textContent = '現場滿載・暫停線上預訂';
+      timeEl.style.color = 'var(--danger)';
+    } else {
+      timeEl.textContent = `${earliest.short} 取餐`;
+      timeEl.style.color = '';
+    }
 
     const loyaltyBtn = document.getElementById('btn-open-loyalty');
     const loyaltyLbl = document.getElementById('header-loyalty-label');
